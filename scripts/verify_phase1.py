@@ -1,0 +1,400 @@
+#!/usr/bin/env python3
+"""Phase 1 verification script (currently implements Step A only).
+
+Usage (PowerShell, from the repository root):
+    python scripts/verify_phase1.py --step A
+    python scripts/verify_phase1.py --write-baseline     # one-time: create checksum files
+
+Only the standard library is used. The original ZIP, the original extracted
+folder and the reference copy are only ever opened for reading.
+"""
+import argparse
+import hashlib
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+ZIP_PATH = ROOT / "iitk-3d-map-main.zip"
+ORIG_DIR = ROOT / "iitk-3d-map-main"
+REF_DIR = ROOT / "reference" / "iitk-3d-map-main"
+DATA_ORIG = ROOT / "data" / "original" / "campus.json"
+CHECKSUMS_TXT = ROOT / "CHECKSUMS.txt"
+TREE_MANIFEST = ROOT / "checksums" / "original_tree.sha256"
+ZIP_PREFIX = "iitk-3d-map-main/"
+KEY_FILES = ["js/ui/directions.js", "js/world/roads.js",
+             "js/world/data.js", "js/ui/search.js"]
+
+REQUIRED_DIRS = [
+    "reference", "data/original", "data/processed", "data/validation",
+    "checksums", "preprocessing/analysis", "preprocessing/campuspath_prep",
+    "contracts/schemas", "engine", "frontend",
+    "tests/unit", "tests/oracle", "tests/fixtures", "scripts", "docs/figures",
+]
+# Directories from the earlier, non-plan structure; they must not exist.
+FORBIDDEN_DIRS = ["data/raw", "data/reports", "preprocessing/scripts",
+                  "preprocessing/tests"]
+REQUIRED_FILES = [
+    "README.md", ".gitignore", ".gitattributes", "CHECKSUMS.txt",
+    "PHASE1_CORRECTED_PLAN.md", "checksums/original_tree.sha256",
+    "data/original/campus.json", "engine/README.md", "frontend/README.md",
+    "scripts/verify_phase1.py",
+]
+EXPECTED_NODE_MAJOR = 24
+MIN_PYTHON = (3, 11)
+
+
+# ----------------------------------------------------------------- hashing
+def sha256_bytes(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def folder_files(base):
+    """{posix relative path: (sha256, size)} for every file under base."""
+    out = {}
+    for p in sorted(base.rglob("*")):
+        if p.is_file():
+            out[p.relative_to(base).as_posix()] = (sha256_file(p), p.stat().st_size)
+    return out
+
+
+def folder_dirs(base):
+    return {p.relative_to(base).as_posix() for p in base.rglob("*") if p.is_dir()}
+
+
+def zip_files_and_dirs():
+    """Read the ZIP directly (no extraction). Prefix is stripped."""
+    files, dirs = {}, set()
+    with zipfile.ZipFile(ZIP_PATH) as z:
+        for info in z.infolist():
+            name = info.filename
+            if not name.startswith(ZIP_PREFIX):
+                raise ValueError("ZIP entry outside prefix: " + name)
+            rel = name[len(ZIP_PREFIX):]
+            if info.is_dir():
+                if rel:
+                    dirs.add(rel.rstrip("/"))
+                continue
+            data = z.read(info)
+            files[rel] = (sha256_bytes(data), len(data))
+    return files, dirs
+
+
+# ------------------------------------------------------------- tool probes
+def run(cmd):
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+        return r.returncode, (r.stdout or r.stderr).strip()
+    except (OSError, subprocess.SubprocessError) as exc:
+        return -1, str(exc)
+
+
+def git(*args):
+    return run(["git", "-C", str(ROOT)] + list(args))
+
+
+def detect_versions():
+    py = "%d.%d.%d" % sys.version_info[:3]
+    _, node = run(["node", "--version"])
+    _, git_v = run(["git", "--version"])
+    return {"python": py, "python_executable": sys.executable,
+            "node": node, "git": git_v}
+
+
+# ---------------------------------------------------------- baseline files
+def write_baseline(force=False):
+    """Create checksums/original_tree.sha256 and CHECKSUMS.txt (one-time)."""
+    if (TREE_MANIFEST.exists() or CHECKSUMS_TXT.exists()) and not force:
+        print("Refusing to overwrite existing checksum files (use --force).")
+        return 1
+    files = folder_files(ORIG_DIR)
+    zfiles, _ = zip_files_and_dirs()
+    if files != zfiles:
+        print("ABORT: original folder differs from ZIP; baseline not written.")
+        return 1
+    if DATA_ORIG.read_bytes() != (ORIG_DIR / "campus.json").read_bytes():
+        print("ABORT: data/original/campus.json differs from original.")
+        return 1
+    rc, roots = git("rev-list", "--max-parents=0", "HEAD")
+    if rc != 0 or len(roots.split()) != 1:
+        print("ABORT: cannot determine a unique initial commit.")
+        return 1
+    initial = roots.split()[0]
+    v = detect_versions()
+
+    TREE_MANIFEST.parent.mkdir(parents=True, exist_ok=True)
+    tree_lines = ["%s  iitk-3d-map-main/%s" % (files[p][0], p) for p in sorted(files)]
+    tree_lines.sort(key=lambda s: s.partition("  ")[2])
+    TREE_MANIFEST.write_text("\n".join(tree_lines) + "\n", encoding="utf-8", newline="\n")
+
+    lines = [
+        "# CampusPath checksums. Format: '<sha256>  <path>' (sha256sum). Lines starting",
+        "# with '#' are metadata. Verify with: python scripts/verify_phase1.py --step A",
+        "# initial_commit: " + initial,
+        "",
+        "## zip",
+        "%s  iitk-3d-map-main.zip" % sha256_file(ZIP_PATH),
+        "",
+        "## campus_json_original",
+        "%s  iitk-3d-map-main/campus.json" % files["campus.json"][0],
+        "",
+        "## campus_json_copy",
+        "%s  data/original/campus.json" % sha256_file(DATA_ORIG),
+        "",
+        "## key_source_files",
+    ]
+    for k in KEY_FILES:
+        lines.append("%s  iitk-3d-map-main/%s" % (files[k][0], k))
+    lines += [
+        "",
+        "## tool_versions",
+        "# python_launcher: python  (resolved by PATH on the development machine)",
+        "# python: " + v["python"],
+        "# node: " + v["node"],
+        "# git: " + v["git"],
+        "",
+        "# Full per-file manifest of the original tree: checksums/original_tree.sha256",
+    ]
+    CHECKSUMS_TXT.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    print("Wrote checksums/original_tree.sha256 (%d files) and CHECKSUMS.txt" % len(files))
+    return 0
+
+
+def parse_checksums():
+    """Return (meta, sections) where sections = {name: {path: sha256}}."""
+    meta, sections, cur = {}, {}, None
+    for line in CHECKSUMS_TXT.read_text(encoding="utf-8").splitlines():
+        if line.startswith("## "):
+            cur = line[3:].strip()
+            sections[cur] = {}
+        elif line.startswith("#"):
+            if ":" in line:
+                k, _, val = line[1:].partition(":")
+                meta[k.strip()] = val.strip()
+        elif line.strip() and cur is not None:
+            h, _, p = line.partition("  ")
+            sections[cur][p] = h
+    return meta, sections
+
+
+def parse_tree_manifest():
+    out = {}
+    for line in TREE_MANIFEST.read_text(encoding="utf-8").splitlines():
+        h, _, p = line.partition("  ")
+        out[p] = h
+    return out
+
+
+# ------------------------------------------------------------------ checks
+class Results:
+    def __init__(self):
+        self.passed = self.failed = self.skipped = 0
+
+    def check(self, name, ok, detail=""):
+        if ok:
+            self.passed += 1
+        else:
+            self.failed += 1
+        print("[%s] %s%s" % ("PASS" if ok else "FAIL", name,
+                             (" - " + str(detail)) if (detail and not ok) else ""))
+        return ok
+
+    def skip(self, name, reason):
+        self.skipped += 1
+        print("[SKIP] %s - %s" % (name, reason))
+
+
+def step_a():
+    r = Results()
+    v = detect_versions()
+    print("Python  :", v["python"], v["python_executable"])
+    print("Node    :", v["node"])
+    print("Git     :", v["git"])
+    print("Python launcher used: python (this process)")
+
+    # --- tool versions
+    r.check("Python >= %d.%d" % MIN_PYTHON, sys.version_info[:2] >= MIN_PYTHON, v["python"])
+    r.check("Node detected, major version %d" % EXPECTED_NODE_MAJOR,
+            v["node"].startswith("v%d." % EXPECTED_NODE_MAJOR), v["node"])
+    r.check("Git detected", v["git"].startswith("git version"), v["git"])
+
+    # --- skeleton
+    for d in REQUIRED_DIRS:
+        r.check("directory: " + d, (ROOT / d).is_dir())
+    for d in FORBIDDEN_DIRS:
+        r.check("non-plan directory absent: " + d, not (ROOT / d).exists())
+    for f in REQUIRED_FILES:
+        r.check("file: " + f, (ROOT / f).is_file())
+    if not (ZIP_PATH.is_file() and ORIG_DIR.is_dir() and CHECKSUMS_TXT.is_file()
+            and TREE_MANIFEST.is_file() and REF_DIR.is_dir() and DATA_ORIG.is_file()):
+        print("\nCannot continue: required inputs missing.")
+        print_summary(r)
+        return r
+
+    # --- ZIP vs original folder (ZIP read directly)
+    with zipfile.ZipFile(ZIP_PATH) as z:
+        r.check("ZIP CRC integrity", z.testzip() is None)
+    zfiles, zdirs = zip_files_and_dirs()
+    ofiles = folder_files(ORIG_DIR)
+    r.check("original folder: file count equals ZIP (%d)" % len(zfiles),
+            len(ofiles) == len(zfiles), "%d vs %d" % (len(ofiles), len(zfiles)))
+    r.check("original folder: same file set as ZIP",
+            set(ofiles) == set(zfiles),
+            "extra: %s missing: %s" % (sorted(set(ofiles) - set(zfiles)),
+                                       sorted(set(zfiles) - set(ofiles))))
+    bad = sorted(k for k in set(ofiles) & set(zfiles) if ofiles[k] != zfiles[k])
+    r.check("original folder: every file byte-identical to ZIP entry", not bad, bad)
+    r.check("original folder: same directory set as ZIP (no stray dirs/caches)",
+            folder_dirs(ORIG_DIR) == zdirs,
+            sorted(folder_dirs(ORIG_DIR) ^ zdirs))
+    r.check("original folder: no __pycache__ or *.pyc inside",
+            not any("__pycache__" in k or k.endswith(".pyc") for k in ofiles))
+
+    # --- CHECKSUMS.txt
+    meta, sections = parse_checksums()
+    r.check("CHECKSUMS.txt: ZIP hash matches disk",
+            sections.get("zip", {}).get("iitk-3d-map-main.zip") == sha256_file(ZIP_PATH))
+    r.check("CHECKSUMS.txt: original campus.json hash matches disk",
+            sections.get("campus_json_original", {}).get("iitk-3d-map-main/campus.json")
+            == sha256_file(ORIG_DIR / "campus.json"))
+    r.check("CHECKSUMS.txt: data/original/campus.json hash matches disk",
+            sections.get("campus_json_copy", {}).get("data/original/campus.json")
+            == sha256_file(DATA_ORIG))
+    key = sections.get("key_source_files", {})
+    r.check("CHECKSUMS.txt: all 4 labelled key source files listed",
+            set(key) == {"iitk-3d-map-main/" + k for k in KEY_FILES}, sorted(key))
+    r.check("CHECKSUMS.txt: key file hashes match the original folder",
+            all(key.get("iitk-3d-map-main/" + k) == ofiles.get(k, ("",))[0] for k in KEY_FILES))
+    r.check("CHECKSUMS.txt: key file hashes match the ZIP entries",
+            all(key.get("iitk-3d-map-main/" + k) == zfiles.get(k, ("",))[0] for k in KEY_FILES))
+    r.check("CHECKSUMS.txt: tool_versions recorded",
+            all(k in meta for k in ("python_launcher", "python", "node", "git")))
+    initial = meta.get("initial_commit", "")
+    r.check("CHECKSUMS.txt: initial commit hash recorded (40 hex)",
+            len(initial) == 40 and all(c in "0123456789abcdef" for c in initial), initial)
+
+    # --- tree manifest
+    manifest = parse_tree_manifest()
+    expect = {"iitk-3d-map-main/" + p: h for p, (h, _) in ofiles.items()}
+    r.check("original_tree.sha256: lists exactly the files on disk (%d)" % len(manifest),
+            set(manifest) == set(expect), sorted(set(manifest) ^ set(expect)))
+    r.check("original_tree.sha256: every hash matches disk (originals unchanged)",
+            all(manifest.get(p) == h for p, h in expect.items()))
+    r.check("original_tree.sha256: entries sorted by path",
+            list(manifest) == sorted(manifest))
+
+    # --- reference copy
+    rfiles = folder_files(REF_DIR)
+    r.check("reference: file count equals original and ZIP (%d)" % len(zfiles),
+            len(rfiles) == len(ofiles) == len(zfiles),
+            "%d / %d / %d" % (len(rfiles), len(ofiles), len(zfiles)))
+    r.check("reference: same file set as original", set(rfiles) == set(ofiles),
+            sorted(set(rfiles) ^ set(ofiles)))
+    r.check("reference: every file identical to original folder",
+            all(rfiles.get(k) == ofiles[k] for k in ofiles))
+    r.check("reference: every file identical to ZIP entry",
+            all(rfiles.get(k) == zfiles[k] for k in zfiles))
+    r.check("reference: same directory set as original",
+            folder_dirs(REF_DIR) == folder_dirs(ORIG_DIR))
+
+    # --- dataset copy
+    r.check("data/original/campus.json: SHA-256 equals original",
+            sha256_file(DATA_ORIG) == sha256_file(ORIG_DIR / "campus.json"))
+    r.check("data/original/campus.json: bytes equal ZIP entry",
+            sha256_file(DATA_ORIG) == zfiles["campus.json"][0])
+    r.check("data/original/campus.json: bytes equal reference copy",
+            sha256_file(DATA_ORIG) == sha256_file(REF_DIR / "campus.json"))
+
+    # --- Git
+    rc, out = git("cat-file", "-t", initial)
+    r.check("initial commit exists", rc == 0 and out == "commit", out)
+    rc, parents = git("rev-list", "--parents", "-n", "1", initial)
+    r.check("initial commit is a root commit", rc == 0 and parents.strip() == initial, parents)
+    rc, _ = git("merge-base", "--is-ancestor", initial, "HEAD")
+    r.check("initial commit is an ancestor of HEAD", rc == 0)
+    rc, roots = git("rev-list", "--max-parents=0", "HEAD")
+    r.check("repository still has exactly the one recorded root commit",
+            roots.split() == [initial], roots)
+    rc, blob = git("rev-parse", initial + ":iitk-3d-map-main.zip")
+    rc2, cur = git("hash-object", "--no-filters", str(ZIP_PATH))
+    r.check("ZIP bytes equal the ZIP stored in the initial commit",
+            rc == 0 and rc2 == 0 and blob == cur, "%s vs %s" % (blob, cur))
+    rc, tracked = git("ls-files", "--", "iitk-3d-map-main.zip")
+    r.check("ZIP is tracked", tracked == "iitk-3d-map-main.zip", tracked)
+    rc, tracked = git("ls-files", "--", "iitk-3d-map-main/")
+    r.check("extracted original folder is untracked", tracked == "", tracked)
+    rc, tracked = git("ls-files", "--", "reference/")
+    r.check("reference/ is untracked", tracked == "", tracked)
+    rc, mod = git("diff", "--name-only")
+    r.check("no tracked file modified in working tree", mod == "", mod)
+    rc, staged = git("diff", "--cached", "--name-only")
+    r.check("nothing staged", staged == "", staged)
+
+    # --- .gitignore / .gitattributes behaviour (asked of Git itself)
+    for path, want in [("reference/iitk-3d-map-main/campus.json", True),
+                       ("tests/unit/__pycache__/x.pyc", True),
+                       ("frontend/node_modules/x/index.js", True),
+                       ("build/x.o", True),
+                       ("data/original/campus.json", False),
+                       ("data/processed/nodes.json", False),
+                       ("iitk-3d-map-main/campus.json", False),
+                       ("iitk-3d-map-main.zip", False)]:
+        rc, _ = git("check-ignore", "-q", path)
+        r.check("gitignore %s: %s" % ("ignores" if want else "keeps", path), (rc == 0) == want)
+
+    def attr(path, name):
+        _, out = git("check-attr", name, "--", path)
+        return out.rsplit(":", 1)[-1].strip()
+
+    for path in ("iitk-3d-map-main/campus.json", "iitk-3d-map-main/js/ui/directions.js",
+                 "iitk-3d-map-main/people.json", "data/original/campus.json"):
+        r.check("gitattributes: text unset (protected) for " + path,
+                attr(path, "text") == "unset", attr(path, "text"))
+    for path in ("scripts/verify_phase1.py", "README.md", "CHECKSUMS.txt",
+                 "checksums/original_tree.sha256", "data/processed/nodes.json"):
+        r.check("gitattributes: LF text for owned path " + path,
+                attr(path, "text") == "set" and attr(path, "eol") == "lf",
+                attr(path, "text") + "/" + attr(path, "eol"))
+    r.check("gitattributes: ZIP is binary", attr("iitk-3d-map-main.zip", "binary") == "set")
+
+    # --- repo status limited to expected paths (informational guard)
+    rc, status = git("status", "--short")
+    changed_tracked = [l for l in status.splitlines() if not l.startswith("??")]
+    r.check("git status shows no changes to tracked files", not changed_tracked, changed_tracked)
+
+    print_summary(r)
+    return r
+
+
+def print_summary(r):
+    print("\nSummary: %d passed, %d failed, %d skipped (total %d)"
+          % (r.passed, r.failed, r.skipped, r.passed + r.failed + r.skipped))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--step", choices=list("A"), help="run verification for a step")
+    ap.add_argument("--write-baseline", action="store_true",
+                    help="create checksums/original_tree.sha256 and CHECKSUMS.txt once")
+    ap.add_argument("--force", action="store_true", help="allow --write-baseline to overwrite")
+    args = ap.parse_args()
+    if args.write_baseline:
+        return write_baseline(args.force)
+    if args.step == "A":
+        return 1 if step_a().failed else 0
+    ap.print_help()
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

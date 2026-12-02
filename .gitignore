@@ -1,0 +1,32 @@
+# Build output
+build/
+cmake-build-*/
+out/
+*.o
+*.obj
+*.exe
+*.a
+*.dll
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Node / frontend
+node_modules/
+frontend/dist/
+
+# Reference copy of the original project (kept local, never tracked)
+reference/
+
+# Editors / OS / secrets
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.env
+.env.*
+*.log

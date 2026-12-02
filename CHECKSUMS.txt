@@ -1,0 +1,26 @@
+# CampusPath checksums. Format: '<sha256>  <path>' (sha256sum). Lines starting
+# with '#' are metadata. Verify with: python scripts/verify_phase1.py --step A
+# initial_commit: c952ca906f838a33eabe3fd4bed6c5f1cee0460e
+
+## zip
+101a0b0e6d3aa50cccf2d5bf94bc1e2fbc318c2f00baddfffd0da0e4e6163159  iitk-3d-map-main.zip
+
+## campus_json_original
+cc7c6565112d31eecb588aaece96ba9f8005b350b24f8ae8b9b300aa89dfd035  iitk-3d-map-main/campus.json
+
+## campus_json_copy
+cc7c6565112d31eecb588aaece96ba9f8005b350b24f8ae8b9b300aa89dfd035  data/original/campus.json
+
+## key_source_files
+45d3dd9edd8c141463ec69f41f91ce1ab4008c862bc663310233f34b624c1e16  iitk-3d-map-main/js/ui/directions.js
+26c95c86ab134f8bec1b75451e50569fccad236f6a31a8358e9be0e7979b488c  iitk-3d-map-main/js/world/roads.js
+ffdea08e9d290ae54ef66c811b86340cf4930df5da1cb0df4c5ed9b35329fee5  iitk-3d-map-main/js/world/data.js
+5d1babee7abbae801128fbdb9d679fd05522cc9bb50ecd6c93d3a5a8f91046ab  iitk-3d-map-main/js/ui/search.js
+
+## tool_versions
+# python_launcher: python  (resolved by PATH on the development machine)
+# python: 3.11.9
+# node: v24.14.1
+# git: git version 2.52.0.windows.1
+
+# Full per-file manifest of the original tree: checksums/original_tree.sha256

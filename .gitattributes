@@ -1,0 +1,31 @@
+# Line-ending rules apply ONLY to CampusPath-owned paths.
+# Everything else (including the original source tree) is left to Git defaults,
+# and is explicitly protected below.
+
+# CampusPath-owned files: LF
+/README.md              text eol=lf
+/CHECKSUMS.txt          text eol=lf
+/PHASE1_CORRECTED_PLAN.md text eol=lf
+/.gitignore             text eol=lf
+/.gitattributes         text eol=lf
+/checksums/**           text eol=lf
+/scripts/**             text eol=lf
+/preprocessing/**       text eol=lf
+/contracts/**           text eol=lf
+/tests/**               text eol=lf
+/docs/**                text eol=lf
+/engine/**              text eol=lf
+/frontend/**            text eol=lf
+/data/processed/**      text eol=lf
+/data/validation/**     text eol=lf
+/data/original/README.md text eol=lf
+
+# Binary files
+*.zip   binary
+*.jpg   binary
+*.png   binary
+
+# PROTECTED ORIGINALS: Git must never alter these bytes.
+/iitk-3d-map-main/**           -text
+/iitk-3d-map-main.zip          binary
+/data/original/campus.json     -text
