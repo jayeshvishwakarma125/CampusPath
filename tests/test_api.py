@@ -183,6 +183,23 @@ class Api(unittest.TestCase):
         self.assertGreater(d["stats"]["nodes_expanded"], 0)
         self.assertIn("route", d["result"])
 
+    def test_large_trace_is_complete_and_consistent(self):
+        ids = sorted(i for i, l in self.locs.items() if l["snap"]["status"] == "snapped")
+        a, z = ids[0], ids[-1]
+        s, b = self.call("POST", "/api/algorithm/trace", {"algorithm": "dijkstra", "from": {"location_id": a},
+                                                         "to": {"location_id": z}, "max_events": 200000})
+        self.assertEqual(s, 200, b)
+        d = b["data"]
+        self.assertFalse(d["events_truncated"])
+        counts = {}
+        for e in d["events"]:
+            counts[e[0]] = counts.get(e[0], 0) + 1
+        self.assertEqual(counts.get("push", 0), d["stats"]["heap_pushes"])
+        self.assertEqual(counts.get("settle", 0), d["stats"]["nodes_expanded"])
+        self.assertEqual(counts.get("examine", 0), d["stats"]["edges_examined"])
+        self.assertEqual(counts.get("path"), 1)
+        self.assertEqual(d["events"][-1][1], d["result"]["route"]["node_ids"])
+
     def test_trace_other_algorithms(self):
         a = self.main_pair()[0]
         for algo in ("bfs", "dfs"):
