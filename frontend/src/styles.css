@@ -45,7 +45,7 @@ mark { background: rgba(197, 243, 107, 0.25); color: var(--paper); border-radius
 .btn-ghost:hover:not(:disabled) { border-color: var(--paper-dim); }
 .btn-danger { background: var(--red); color: var(--midnight); }
 .btn-lg { padding: 14px 26px; font-size: 16px; }
-.btn-small { padding: 6px 13px; font-size: 13px; }
+.btn-small { padding: 6px 13px; font-size: 13px; white-space: nowrap; }
 .full { width: 100%; }
 .link-btn { background: none; border: 0; color: var(--lime); cursor: pointer; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
 .link-btn:disabled { opacity: 0.4; cursor: default; }
@@ -129,7 +129,8 @@ mark { background: rgba(197, 243, 107, 0.25); color: var(--paper); border-radius
 .empty { color: var(--paper-dim); text-align: center; padding: 18px 8px; margin: 0; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .sub-h { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--paper-dim); margin: 16px 0 8px; font-weight: 700; }
-.card > .sub-h:first-child { margin-top: 0; }
+.card > .sub-h:first-child, .card > .row:first-child .sub-h { margin-top: 0; margin-bottom: 0; }
+.card > .row:first-child + .steps { margin-top: 8px; }
 .note { font-size: 13px; background: rgba(91, 114, 242, 0.14); border-left: 3px solid var(--blue); padding: 8px 10px; border-radius: 6px; margin: 10px 0 0; }
 .note.warn { background: rgba(229, 193, 76, 0.12); border-color: #e5c14c; }
 .alert { padding: 11px 14px; border-radius: 12px; font-size: 14px; }

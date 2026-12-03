@@ -149,11 +149,15 @@ export class MapView {
     return { x: (x - this.cam.cx) * this.cam.scale + this.w / 2, y: (z - this.cam.cz) * this.cam.scale + this.h / 2 };
   }
 
+  /** Screen pixels covered at the bottom (phone bottom sheet); fits and fly-tos use the area above it. */
+  insetBottom = 0;
+
   private cameraFor(b: [number, number, number, number], pad: number, maxScale = 4): Camera {
     const bw = Math.max(b[2] - b[0], 20), bh = Math.max(b[3] - b[1], 20);
-    const padPx = Math.min(this.w, this.h) * pad + 24;
-    const s = Math.min((this.w - padPx * 2) / bw, (this.h - padPx * 2) / bh);
-    return { cx: (b[0] + b[2]) / 2, cz: (b[1] + b[3]) / 2, scale: clamp(s, MIN_SCALE, maxScale) };
+    const availH = Math.max(80, this.h - this.insetBottom);
+    const padPx = Math.min(this.w, availH) * pad + 24;
+    const s = clamp(Math.min((this.w - padPx * 2) / bw, (availH - padPx * 2) / Math.max(bh, 1)), MIN_SCALE, maxScale);
+    return { cx: (b[0] + b[2]) / 2, cz: (b[1] + b[3]) / 2 + (this.h - availH) / 2 / s, scale: s };
   }
 
   fitBounds(b: [number, number, number, number], animate = true, pad = 0.08, maxScale = 4) {
@@ -165,6 +169,7 @@ export class MapView {
   }
 
   flyTo(to: Camera, animate = true) {
+    this.hoverScreen = null; // tooltips belong to the old view
     to = { ...to, scale: clamp(to.scale, MIN_SCALE, MAX_SCALE) };
     if (!animate || reducedMotion()) {
       this.anim = null;
@@ -180,7 +185,8 @@ export class MapView {
   }
 
   flyToPoint(p: Point, scale?: number) {
-    this.flyTo({ cx: p[0], cz: p[1], scale: scale ?? Math.max(this.cam.scale, 2.2) });
+    const s = clamp(scale ?? Math.max(this.cam.scale, 2.2), MIN_SCALE, MAX_SCALE);
+    this.flyTo({ cx: p[0], cz: p[1] + Math.min(this.insetBottom, this.h - 80) / 2 / s, scale: s });
   }
 
   zoomBy(f: number, sx = this.w / 2, sy = this.h / 2, animate = true) {

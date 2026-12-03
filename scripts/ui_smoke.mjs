@@ -27,6 +27,7 @@ if (!browser) {
 
 let passed = 0, failed = 0;
 const consoleErrors = [];
+let expectedHttpErrors = 0;
 const check = (name, ok, extra = "") => {
   if (ok) passed++;
   else failed++;
@@ -193,7 +194,8 @@ async function phaseNavigate() {
   check("route steps grouped by road name", steps > 0 && steps <= r.segments.length, `${steps} groups / ${r.segments.length} segments`);
   await evaluate(`document.querySelector("button.step").click()`);
   check("step click focuses", await waitFor(`!!document.querySelector("button.step.active")`));
-  await evaluate(`document.querySelector("button.step.active").click()`);
+  await clickButton("Fit route", visiblePanel);
+  check("fit route clears step focus", !(await evaluate(`!!document.querySelector("button.step.active")`)));
   await sleep(1300);
   await shot("desktop-route");
 
@@ -219,6 +221,7 @@ async function phaseNavigate() {
     check("recalculated route avoids blocked edges", !ref2.data.route.edge_ids.some((x) => pw.edge_ids.includes(x)));
   }
   check("blocked count shown", /1 pathway blocked/.test(await evaluate(`${visiblePanel}.textContent`)));
+  await sleep(1300);
   await shot("desktop-blocked");
   await clickButton("Done", visiblePanel);
   await clickButton("Clear", visiblePanel);
@@ -250,9 +253,9 @@ async function phaseNavigate() {
   await mouseClick(c.x, c.y);
   await waitFor(`/Map point/.test(${visiblePanel}.querySelectorAll("input")[1].value)`, 4000, "picked point in destination");
   await clickButton("Find route");
-  await waitFor(`!!document.querySelector(".summary .big") || /alert-error/.test(${visiblePanel}.innerHTML)`, 8000, "route for picked point");
+  await waitFor(`!!document.querySelector(".summary .big")`, 8000, "route summary for far start → picked point");
   const t3 = await evaluate(`${visiblePanel}.textContent`);
-  check("far_from_network start explained", /nearest walkable path is .* away .*start of the route is approximate/.test(t3), far.name);
+  check("far_from_network start explained", /nearest walkable path is .* away .*start of the route is approximate/.test(t3), far.name + " :: " + t3.slice(0, 300) + " :: " + JSON.stringify(await evaluate(`[...${visiblePanel}.querySelectorAll("input")].map(i => i.value)`)));
 }
 
 async function phaseAlgorithms(reduced) {
@@ -302,6 +305,7 @@ async function phonePhase() {
   check("phone: no horizontal overflow", !overflow);
   const sheet = await evaluate(`(() => { const r = document.querySelector(".panel").getBoundingClientRect(); return { top: r.top, h: r.height, w: r.width }; })()`);
   check("phone: panel is a bottom sheet", sheet.top > 200 && Math.round(sheet.w) === 390, JSON.stringify(sheet));
+  await sleep(700);
   await shot("phone-navigate");
   await evaluate(`document.querySelector(".sheet-handle").click()`);
   await sleep(400);
@@ -318,8 +322,16 @@ async function main() {
     if (m.method === "Runtime.consoleAPICalled" && (m.params.type === "error" || m.params.type === "assert"))
       consoleErrors.push(m.params.args.map((a) => a.value ?? a.description).join(" "));
     if (m.method === "Runtime.exceptionThrown") consoleErrors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
-    if (m.method === "Log.entryAdded" && m.params.entry.level === "error") consoleErrors.push(`${m.params.entry.source}: ${m.params.entry.text} ${m.params.entry.url ?? ""}`);
+    // Chrome logs every HTTP 4xx as a network "error"; the frozen API answers intentional cases
+    // (UNREACHABLE, SAME_LOCATION, ...) with 422/404, so those are counted separately, not as failures.
+    if (m.method === "Log.entryAdded" && m.params.entry.level === "error" && m.params.entry.source === "network"
+      && /status of (422|404)/.test(m.params.entry.text) && /\/api\/(route|algorithm\/trace)/.test(m.params.entry.url ?? "")) expectedHttpErrors++;
+    else if (m.method === "Log.entryAdded" && m.params.entry.level === "error") consoleErrors.push(`${m.params.entry.source}: ${m.params.entry.text} ${m.params.entry.url ?? ""}`);
   });
+  if (process.env.CP_DEBUG_NET) {
+    await send("Network.enable");
+    listeners.push((m) => m.method === "Network.requestWillBeSent" && m.params.request.method === "POST" && console.log("POST", m.params.request.url, m.params.request.postData));
+  }
   await send("Runtime.enable");
   await send("Log.enable");
   await send("Page.enable");
@@ -370,6 +382,7 @@ main()
     console.log("FAIL  " + e.message);
   })
   .finally(() => {
+    console.log(`expected API 4xx responses logged by the browser (intentional error cases): ${expectedHttpErrors}`);
     console.log(`\n${passed} passed, ${failed} failed${consoleErrors.length ? `; console errors: ${consoleErrors.length}` : ""}`);
     try { ws?.close(); } catch { /* ignore */ }
     proc.kill();

@@ -24,6 +24,7 @@ interface Props {
   blockMode: boolean;
   setBlockMode(b: boolean): void;
   clearBlocks(): void;
+  onFitRoute(): void;
   focusStep: number | null;
   setFocusStep(i: number | null): void;
 }
@@ -166,7 +167,10 @@ export default function NavigatePanel(p: Props) {
               <p className="muted tiny">Times use reference walking speeds and are estimates. Not accessibility information.</p>
             </div>
             <div className="card">
-              <h3 className="sub-h">Route by path</h3>
+              <div className="row between">
+                <h3 className="sub-h">Route by path</h3>
+                <button className="btn btn-small btn-ghost" onClick={p.onFitRoute}>Fit route</button>
+              </div>
               <ol className="steps">
                 <li className="step static">
                   <span className="step-name">Walk from the start to the nearest path</span>

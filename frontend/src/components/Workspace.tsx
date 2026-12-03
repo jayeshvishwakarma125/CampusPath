@@ -64,6 +64,26 @@ export default function Workspace({ data, initialTab, onHome }: Props) {
     return [...s].sort();
   }, [blocked, world]);
 
+  // phone layout: keep fits above the bottom sheet
+  const panelRef = useRef<HTMLElement>(null);
+  const fittedOnce = useRef(false);
+  useEffect(() => {
+    const el = panelRef.current;
+    if (!view || !el) return;
+    const update = () => {
+      const phone = window.matchMedia("(max-width: 760px)").matches;
+      view.insetBottom = phone ? el.getBoundingClientRect().height : 0;
+      if (!fittedOnce.current) {
+        fittedOnce.current = true;
+        view.fitBounds(world.bounds, false, 0.02);
+      }
+    };
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    update();
+    return () => ro.disconnect();
+  }, [view, world]);
+
   // ---------- push state into the map ----------
   const mode: MapMode = pickTarget ? (pickTarget === "from" ? "pick-from" : "pick-to") : blockMode ? "block" : "select";
   useEffect(() => {
@@ -121,6 +141,15 @@ export default function Workspace({ data, initialTab, onHome }: Props) {
   };
 
   // ---------- routing ----------
+  const fitRoute = useCallback(
+    (r: RouteResponse["route"]) => {
+      if (!view) return;
+      const g = [...r.geometry, r.from.query_point, r.to.query_point];
+      const xs = g.map((p) => p[0]), zs = g.map((p) => p[1]);
+      view.fitBounds([Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], true, 0.12, 3);
+    },
+    [view],
+  );
   const lastRouteEdges = useRef<string | null>(null);
   const blockedEdgeIdsRef = useRef(blockedEdgeIds);
   blockedEdgeIdsRef.current = blockedEdgeIds;
@@ -148,11 +177,7 @@ export default function Workspace({ data, initialTab, onHome }: Props) {
         lastRouteEdges.current = key;
         setRoute({ status: "done", response: res, error: null, recalc });
         setFocusStep(null);
-        if (reason === "user" && view) {
-          const g = [...res.route.geometry, res.route.from.query_point, res.route.to.query_point];
-          const xs = g.map((p) => p[0]), zs = g.map((p) => p[1]);
-          view.fitBounds([Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], true, 0.12, 3);
-        }
+        if (reason === "user") fitRoute(res.route);
       } catch (e) {
         if (seq !== reqSeq.current) return;
         lastQuery.current = query;
@@ -166,7 +191,7 @@ export default function Workspace({ data, initialTab, onHome }: Props) {
         lastRouteEdges.current = null;
       }
     },
-    [view],
+    [fitRoute],
   );
   const findRoute = () => {
     if (!from || !to) return;
@@ -277,7 +302,7 @@ export default function Workspace({ data, initialTab, onHome }: Props) {
         </AnimatePresence>
       </div>
 
-      <aside className={`panel sheet-${sheet}`} aria-label="CampusPath panel">
+      <aside ref={panelRef} className={`panel sheet-${sheet}`} aria-label="CampusPath panel">
         <button
           className="sheet-handle"
           aria-label={sheet === "full" ? "Collapse panel" : "Expand panel"}
@@ -334,6 +359,10 @@ export default function Workspace({ data, initialTab, onHome }: Props) {
                 setBlockMode(b);
               }}
               clearBlocks={() => setBlocked(new Set())}
+              onFitRoute={() => {
+                setFocusStep(null);
+                if (route.response) fitRoute(route.response.route);
+              }}
               focusStep={focusStep}
               setFocusStep={(i) => {
                 setFocusStep(i);
