@@ -171,6 +171,21 @@ class Api(unittest.TestCase):
         else:
             self.assertEqual(b2["error"]["code"], "NO_ROUTE_AFTER_BLOCKING")
 
+    def test_blocked_stored_snap_edge_resnaps_location(self):
+        # A location whose stored snap edge is request-blocked is re-snapped from its anchor to another edge.
+        _, z = self.main_pair()
+        loc = next(l for i, l in sorted(self.locs.items())
+                   if l["snap"]["status"] == "snapped" and i != z
+                   and self.route(i, z)[1]["data"]["route"]["from"]["query_point"] == l["anchor"])
+        stored = loc["snap"]["edge_id"]
+        s, b = self.route(loc["id"], z, blocked_edge_ids=[stored])
+        self.assertEqual(s, 200, b)
+        r = b["data"]["route"]
+        self.assertNotEqual(r["from"]["edge_id"], stored)
+        self.assertEqual(r["from"]["query_point"], loc["anchor"])
+        self.assertNotIn(stored, r["edge_ids"])
+        self.assertNotIn(stored, [seg["edge_id"] for seg in r["segments"]])
+
     def test_trace_dijkstra(self):
         a, z = self.main_pair()
         s, b = self.call("POST", "/api/algorithm/trace", {"algorithm": "dijkstra", "from": {"location_id": a},
