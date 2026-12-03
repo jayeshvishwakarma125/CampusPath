@@ -140,6 +140,15 @@ Envelopes: success `{ok: true, data, meta: {contract_version}}`; error `{ok: fal
 3. **Location ID source excludes `util`** (plan §3.1 lists it): util records are not destinations in the reference (notes §10 item 2).
 4. **`lv` / `b`** appear only as nullable `edge.source.level` and `edge.source.bridge_flag`: ignored by the reference router; meaning unknown; no routing semantics (notes §5).
 
+## API addendum (Session 1)
+
+Engine protocol (JSON Lines, `campuspath_engine --data DIR --serve`): request `{"id", "op", "params"}`, response
+`{"id", "ok": true, "data"}` or `{"id", "ok": false, "error": {"code", "message"}}`. Ops: `health`, `route`, `search`, `trace`.
+
+* **route** — params = `route_request`; data = `route_response`. A direct same-edge route has one segment and empty `node_ids`; `t_start > t_end` means travel from `to` towards `from`.
+* **search** — params `{q: string, limit?: int (default 10, max 50)}`; data `{query, results: [{location_id, name, category, kind, match}]}`, `match` ∈ `exact` (hash table on normalised name/alias), `prefix` (trie on whole keys), `word_prefix` (trie on word starts). Empty query → `results: []`.
+* **trace** — params `{algorithm: dijkstra|astar|bfs|dfs|components, from?: endpoint, to?: endpoint, cost_model?, use_default_blocked?, blocked_edge_ids?, max_hops? (bfs), max_events? (default 50000)}`; `from` required except for `components`, `to` required for dijkstra/astar. Data `{algorithm, events: algorithm_event list, events_truncated, stats: {nodes_expanded, edges_examined, heap_pushes, runtime_us}, result}`; `result` is `{route}` (dijkstra/astar), `{start_node, visited, max_depth, max_hops}` (bfs), `{start_node, visited}` (dfs) or `{component_count, largest_sizes}` (components). BFS/DFS start at the endpoint of the snapped edge nearer to the snap point. BFS events: `level`, `push`/`pop` (cost = hop depth), `examine`; DFS: `push`/`pop`/`settle` (cost = discovery index), `examine`; components: one `comp` per node.
+
 ## Change log
 
 | Session | Change | Reason |
