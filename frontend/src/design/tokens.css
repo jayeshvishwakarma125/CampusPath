@@ -1,0 +1,62 @@
+/* Design tokens. Every variable from the v1 stylesheet is kept with its value; "The Line" tokens are added. */
+:root {
+  /* v1 tokens (unchanged) */
+  --midnight: #171a24;
+  --midnight-2: #1e2230;
+  --midnight-3: #272c3c;
+  --paper: #f3f0e8;
+  --paper-dim: rgba(243, 240, 232, 0.68);
+  --paper-faint: rgba(243, 240, 232, 0.12);
+  --lime: #c5f36b;
+  --blue: #5b72f2;
+  --red: #ef6461;
+  --radius: 14px;
+  --radius-sm: 9px;
+  --panel-w: 400px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: dark;
+
+  /* The Line: surfaces */
+  --paper-mid: rgba(243, 240, 232, 0.42);
+  --paper-line: rgba(243, 240, 232, 0.22);
+  --glass: rgba(23, 26, 36, 0.86);
+
+  /* category palette (always paired with a glyph shape, never colour alone) */
+  --cat-academic: #8fa2ff;
+  --cat-hostel: #c9a7f2;
+  --cat-food: #f2a65a;
+  --cat-shop: #5fd0c4;
+  --cat-sports: #ff9ec0;
+  --cat-civic: #bdb9ae;
+  --cat-worship: #f5e6a8;
+  --cat-health: #f3f0e8;
+
+  /* motion */
+  --ease-settle: cubic-bezier(.2, .8, .2, 1);
+  --ease-travel: cubic-bezier(.7, 0, .2, 1);
+  --dur-1: 120ms;
+  --dur-2: 240ms;
+  --dur-3: 480ms;
+  --dur-4: 900ms;
+  --dur-5: 1600ms;
+
+  /* 8px grid */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 16px;
+  --s-4: 24px;
+  --s-5: 32px;
+  --s-6: 48px;
+  --s-7: 64px;
+  --s-8: 96px;
+  --r-1: 8px;
+  --r-2: 16px;
+  --r-3: 24px;
+  --r-pill: 999px;
+
+  /* type families (loaded locally via @fontsource) */
+  --font-display: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --font-ui: "Inter Tight Variable", var(--font);
+  --font-num: "JetBrains Mono Variable", var(--mono);
+}
