@@ -47,9 +47,12 @@ export default function AlgorithmsPanel({ world, view, active, from, to, blocked
   const [speed, setSpeed] = useState(500);
   const [compare, setCompare] = useState<Compare | null>(null);
   const posRef = useRef(0);
+  /** Inputs of the shown trace, to flag it as stale when Navigate's endpoints or blocks change. */
+  const [runKey, setRunKey] = useState("");
   const seq = useRef(0);
 
   const meta = ALGOS.find((a) => a.id === algo)!;
+  const inputKey = JSON.stringify([from && endpointRequest(from), to && endpointRequest(to), blockedEdgeIds]);
   const missing =
     (meta.needs !== "none" && !from) || (meta.needs === "both" && !to)
       ? meta.needs === "both" ? "This algorithm needs a start and a destination." : "This algorithm needs a start point."
@@ -118,6 +121,7 @@ export default function AlgorithmsPanel({ world, view, active, from, to, blocked
       if (id !== seq.current) return;
       const m = new TraceModel(r, world);
       model.current = m;
+      setRunKey(inputKey);
       setResp(r);
       setStatus("ready");
       onTrace({ model: m, route: r.result.route ?? null });
@@ -215,6 +219,9 @@ export default function AlgorithmsPanel({ world, view, active, from, to, blocked
             <strong>{ALGOS.find((a) => a.id === shownAlgo)?.label} playback</strong>
             <span className="muted small mono">{fmtInt(pos)} / {fmtInt(m.length)} events</span>
           </div>
+          {runKey !== inputKey && (
+            <p className="note">Start, destination or blocked pathways changed since this run. Run again to trace the new inputs.</p>
+          )}
           {resp.events_truncated && (
             <p className="note warn">Showing the first {fmtInt(m.length)} events; the engine emitted more. Statistics below describe the full run.</p>
           )}

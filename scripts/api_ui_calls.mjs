@@ -110,6 +110,22 @@ async function main() {
       && (e[0] !== "path" || e[1].every((n) => nodeRe.test(n))));
     check(`trace ${alg}: events reference real node/edge ids`, t.status === 200 && okIds, `${d?.events.length} events, truncated=${d?.events_truncated}`);
   }
+  // traces honour blocked_edge_ids exactly like routes (Algorithms tab sends Navigate's blocks)
+  for (const alg of ["dijkstra", "astar", "bfs", "dfs", "components"]) {
+    const body = { algorithm: alg, cost_model: "time", use_default_blocked: true, blocked_edge_ids: [...pw.edge_ids].sort(), max_events: 50000,
+      ...(alg !== "components" ? { from: ep.from } : {}), ...(alg === "dijkstra" || alg === "astar" ? { to: ep.to } : {}), ...(alg === "bfs" ? { max_hops: 15 } : {}) };
+    const t = await call("/algorithm/trace", body);
+    const d = t.body.data;
+    const touches = d.events.some((e) => (e[0] === "examine" || e[0] === "relax") && pw.edge_ids.includes(e[1]));
+    const routeOk = !d.result.route || !d.result.route.edge_ids.some((e) => pw.edge_ids.includes(e));
+    check(`trace ${alg} with blocked pathway: no events on blocked edges${d.result.route ? ", route avoids them" : ""}`, t.status === 200 && !touches && routeOk);
+  }
+  const tb = await call("/algorithm/trace", { algorithm: "dijkstra", from: { location_id: kel.id }, to: { location_id: ra.id }, blocked_edge_ids: lastPw.edge_ids });
+  check("trace NO_ROUTE_AFTER_BLOCKING 422", tb.status === 422 && tb.body.error.code === "NO_ROUTE_AFTER_BLOCKING");
+  const tu = await call("/algorithm/trace", { algorithm: "dijkstra", ...ep, blocked_edge_ids: ["e_999999_0"] });
+  check("trace UNKNOWN_EDGE 422", tu.status === 422 && tu.body.error.code === "UNKNOWN_EDGE");
+  const tun = await call("/algorithm/trace", { algorithm: "astar", from: { location_id: iso.id }, to: { location_id: kel.id } });
+  check("trace UNREACHABLE 422", tun.status === 422 && tun.body.error.code === "UNREACHABLE");
   const tr = await call("/algorithm/trace", { algorithm: "dijkstra", ...ep, max_events: 10 });
   check("trace truncation flag", tr.body.data.events.length === 10 && tr.body.data.events_truncated === true);
   const big = await call("/algorithm/trace", { algorithm: "dijkstra", ...ep, max_events: 200001 });
