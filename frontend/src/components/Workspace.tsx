@@ -15,6 +15,8 @@ import RouteTicket from "../workspace/RouteTicket";
 import { CategoryChips, PlaceList } from "../workspace/CategoryChips";
 import { groupSteps, routeDiff, routeKey } from "../workspace/logic";
 import { endpointRequest, type Endpoint, type RouteState, type WorkspaceMode } from "../workspace/types";
+import { usePrefersReducedMotion } from "../design/motion";
+import type { HandoffMode, MapCamera } from "../transitions/handoff";
 import "../workspace/workspace.css";
 
 export type { Endpoint, RouteState } from "../workspace/types";
@@ -24,12 +26,18 @@ interface Props {
   data: AppData;
   initialMode: "browse" | "lab";
   focusSearch?: boolean;
+  /** Camera handed off from the landing's final top-down 3D view (geometric handoff), else null. */
+  initialCamera?: MapCamera | null;
+  handoff?: HandoffMode;
+  /** Location id to preset as the destination (tour "Directions here"). */
+  presetDestination?: string | null;
   onHome(): void;
 }
 
 type Query = { from: Endpoint; to: Endpoint; algorithm: "dijkstra" | "astar" };
 
-export default function Workspace({ data, initialMode, focusSearch, onHome }: Props) {
+export default function Workspace({ data, initialMode, focusSearch, initialCamera, handoff = "crossfade", presetDestination, onHome }: Props) {
+  const reducedMotion = usePrefersReducedMotion();
   const { world, locations } = data;
   const [view, setView] = useState<MapView | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -118,7 +126,8 @@ export default function Workspace({ data, initialMode, focusSearch, onHome }: Pr
       if (dock) view.insetBottom = window.innerHeight - dock.top + (phone && lab ? lab.height + 8 : 0);
       if (!fittedOnce.current) {
         fittedOnce.current = true;
-        view.fitBounds(world.bounds, false, 0.02);
+        if (initialCamera) view.flyTo({ ...initialCamera }, false);
+        else view.fitBounds(world.bounds, false, 0.02);
       }
     };
     const ro = new ResizeObserver(update);
@@ -309,6 +318,19 @@ export default function Workspace({ data, initialMode, focusSearch, onHome }: Pr
     setFrom(asEndpoint(id));
     openTicket();
   };
+  // tour "Directions here": preset the destination and open the ticket once
+  const presetDone = useRef(false);
+  useEffect(() => {
+    if (presetDone.current || !presetDestination) return;
+    presetDone.current = true;
+    const ep = asEndpoint(presetDestination);
+    if (ep) {
+      setTo(ep);
+      openTicket();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presetDestination]);
+
   const closeTicket = () => {
     setTicketOpen(false);
     setPickTarget(null);
@@ -399,16 +421,32 @@ export default function Workspace({ data, initialMode, focusSearch, onHome }: Pr
   );
 
   return (
-    <motion.div className={`ws ws-mode-${mode}`} data-mode={mode} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
+    <motion.div
+      className={`ws ws-mode-${mode}`}
+      data-mode={mode}
+      data-handoff={handoff}
+      initial={{ opacity: handoff === "geometric" ? 1 : 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: reducedMotion ? 0.2 : 0.3 }}
+    >
       <div className="ws-map">
         <MapCanvas world={world} locations={locations.locations} callbacks={callbacks} onReady={setView} />
       </div>
 
       <header className="ws-top">
-        <button className="brand-btn ws-home" onClick={onHome} title="Back to start" aria-label="Home: back to start">
+        <motion.button
+          className="brand-btn ws-home"
+          onClick={onHome}
+          title="Back to start"
+          aria-label="Home: back to start"
+          initial={reducedMotion ? false : { opacity: 0, y: -6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.15, duration: 0.24 }}
+        >
           <span className="brand-mark" aria-hidden="true" /> <span className="ws-home-name">CampusPath</span>
-        </button>
-        <motion.div className="ws-omni-wrap" initial={{ y: -8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.05, ease: ease.settle }}>
+        </motion.button>
+        <motion.div className="ws-omni-wrap" initial={reducedMotion ? false : { y: -8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.05, duration: 0.24, ease: ease.settle }}>
           <div className="ws-omni">
             <SearchBox variant="omnibox" placeholder="Where to?" label="Search places" onSelect={onOmniSelect} inputRef={omniRef} hint="/" />
             <button className="ws-omni-route" onClick={openTicket} aria-label="Directions" title="Directions"><Icon name="route" size={18} /></button>
@@ -427,7 +465,13 @@ export default function Workspace({ data, initialMode, focusSearch, onHome }: Pr
         </motion.div>
       </header>
 
-      <nav className="ws-controls" aria-label="Map controls">
+      <motion.nav
+        className="ws-controls"
+        aria-label="Map controls"
+        initial={reducedMotion ? false : { opacity: 0, x: 8 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ delay: 0.1, duration: 0.24, ease: ease.settle }}
+      >
         {ctl("plus", "Zoom in", () => view?.zoomBy(1.6))}
         {ctl("minus", "Zoom out", () => view?.zoomBy(1 / 1.6))}
         {ctl("fit", "Fit campus", () => view?.fitCampus())}
@@ -439,7 +483,7 @@ export default function Workspace({ data, initialMode, focusSearch, onHome }: Pr
         }, blockMode, "danger")}
         {ctl("lab", "Algorithm Lab", () => setLabOpen((v) => !v), labOpen)}
         {ctl("info", "About & credits", () => setAboutOpen(true))}
-      </nav>
+      </motion.nav>
 
       {/* desktop: floating panels; phone: one three-snap sheet */}
       <div className={`ws-sheet sheet-${sheet}`} ref={sheetRef}>

@@ -507,6 +507,92 @@ async function phaseLanding() {
   await send("Emulation.setEmulatedMedia", { features: [] });
 }
 
+// ---------- Phase 4: tour, descent handoff, Home reverse ----------
+async function phaseTour() {
+  const loc = (await api("/locations")).data.locations;
+  const names = ["PK Kelkar Library", "Institute Swimming Pool", "Open Air Theatre", "Old Shopping Complex", "Mandir", "Health Centre"];
+  const accepted = names.map((n) => loc.filter((l) => l.name === n)).filter((m) => m.length === 1 && m[0].snap.status === "snapped" && m[0].snap.routable_component_id === "rc0").map((m) => m[0]);
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await send("Page.navigate", { url: BASE + "/" });
+  await waitFor(`document.documentElement.dataset.webglLive === "1"`, 15000, "landing scene");
+  await evaluate(`(() => { const s = document.querySelector(".ln-scroll"); s.scrollTop = document.querySelectorAll("[data-chapter]")[2].offsetTop; return true; })()`);
+  await sleep(800);
+  await waitFor(`[...document.querySelectorAll("button")].some(b => b.textContent === "Take the short tour" && !b.disabled)`, 8000, "tour button");
+  await clickButton("Take the short tour");
+  await waitFor(`!!document.querySelector(".tour[role=dialog]")`, 4000, "tour dialog");
+  const dots = await evaluate(`document.querySelectorAll(".tour-dot").length`);
+  check("tour stops = S4-accepted stops (exact unique name, snapped, rc0)", dots === accepted.length, `${dots} of ${names.length}`);
+  check("tour card starts at the first stop", (await text(".tour-name")) === accepted[0].name);
+  await sleep(1800);
+  await shot("tour-1440-stop1");
+  await clickButton("Next");
+  await waitFor(`document.querySelector(".tour-name")?.textContent === ${js(accepted[1].name)}`, 4000);
+  await waitFor(`/on foot/.test(document.querySelector(".tour-preview")?.textContent ?? "")`, 8000, "tour route preview");
+  const prevText = await text(".tour-preview");
+  const r = await api("/route", { from: { location_id: accepted[0].id }, to: { location_id: accepted[1].id }, algorithm: "dijkstra", cost_model: "time" });
+  check("tour preview walk equals /api/route between same-component stops", prevText.includes(fmtD(r.data.route.total_distance_m)) && prevText.includes(fmtT(r.data.route.total_time_s)), prevText);
+  await sleep(1800);
+  await shot("tour-1440-stop2");
+  await clickButton("Previous");
+  check("tour Previous", await waitFor(`document.querySelector(".tour-name")?.textContent === ${js(accepted[0].name)}`, 4000));
+  await key("Escape", "Escape", 27);
+  check("Esc exits the tour", await waitFor(`!document.querySelector(".tour")`, 3000));
+  // Directions here → descent → workspace with the destination preset
+  await clickButton("Take the short tour");
+  await waitFor(`!!document.querySelector(".tour")`);
+  const last = accepted[accepted.length - 1];
+  await evaluate(`document.querySelectorAll(".tour-dot")[${accepted.length - 1}].click()`);
+  await waitFor(`document.querySelector(".tour-name")?.textContent === ${js(last.name)}`, 4000);
+  await clickButton("Directions here");
+  await waitFor(`!!document.querySelector("[data-panel=ticket]")`, 10000, "workspace with ticket");
+  check("Directions here presets the destination", (await evaluate(`document.querySelectorAll("[data-panel=ticket] input")[1].value`)) === last.name);
+  const h = await evaluate(`document.documentElement.dataset.handoff`);
+  const err = Number((/max ([\d.e+-]+) px/.exec(h) ?? [])[1]);
+  check("descent → measured geometric handoff (≤ 2 px)", /^geometric/.test(h) && err <= 2 && (await evaluate(`document.querySelector(".ws").dataset.handoff`)) === "geometric", h);
+  await shot("handoff-1440-workspace");
+  // Home: reverse (scene rises from the top-down view)
+  await evaluate(`document.querySelector(".brand-btn").click()`);
+  await waitFor(`document.documentElement.dataset.webglLive === "1" && document.querySelector(".ln")?.dataset.mode === "3d"`, 15000, "landing after Home");
+  await sleep(300);
+  await shot("home-1440-rising");
+  check("Home returns to the 3D landing", true);
+  // phone: descent + handoff at 390x844
+  await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await send("Page.navigate", { url: BASE + "/" });
+  await waitFor(`document.documentElement.dataset.webglLive === "1"`, 15000);
+  await evaluate(`(() => { const s = document.querySelector(".ln-scroll"); s.scrollTop = document.querySelectorAll("[data-chapter]")[2].offsetTop; return true; })()`);
+  await waitFor(`[...document.querySelectorAll("button")].some(b => b.textContent === "Take the short tour" && !b.disabled)`, 8000);
+  await clickButton("Take the short tour");
+  await waitFor(`!!document.querySelector(".tour")`);
+  await sleep(1900);
+  check("phone: tour fits the viewport", await evaluate(`(() => { const r = document.querySelector(".tour").getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth && r.bottom <= window.innerHeight; })()`));
+  await shot("tour-390");
+  await key("Escape", "Escape", 27);
+  await evaluate(`document.querySelector(".ln-scroll").scrollTop = 0`);
+  await waitFor(`[...document.querySelectorAll(".ln-hero button")].some(b => b.textContent === "Explore the campus" && !b.disabled)`, 8000);
+  await sleep(1000);
+  await clickButton("Explore the campus");
+  await waitFor(`!!document.querySelector(".map-canvas")?.dataset.cam`, 10000);
+  const hp = await evaluate(`document.documentElement.dataset.handoff`);
+  check("phone: measured handoff mode recorded", /^(geometric|crossfade)/.test(hp), hp);
+  await send("Emulation.setDeviceMetricsOverride", { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
+  // reduced motion: crossfade, and the tour works as jump cuts over the poster
+  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  await send("Page.navigate", { url: BASE + "/" });
+  await waitFor(`document.querySelector(".ln")?.dataset.mode === "poster"`, 10000);
+  await evaluate(`(() => { const s = document.querySelector(".ln-scroll"); s.scrollTop = document.querySelectorAll("[data-chapter]")[2].offsetTop; return true; })()`);
+  await waitFor(`[...document.querySelectorAll("button")].some(b => b.textContent === "Take the short tour")`, 8000);
+  await clickButton("Take the short tour");
+  await clickButton("Next");
+  check("reduced motion: tour advances (jump cuts, no camera)", await waitFor(`document.querySelector(".tour-name")?.textContent === ${js(accepted[1].name)}`, 3000));
+  await key("Escape", "Escape", 27);
+  await evaluate(`document.querySelector(".ln-scroll").scrollTop = 0`);
+  await clickButton("Explore the campus");
+  await waitFor(`!!document.querySelector(".map-canvas")?.dataset.cam`, 10000);
+  check("reduced motion: crossfade instead of a camera handoff", /^crossfade/.test(await evaluate(`document.documentElement.dataset.handoff`)));
+  await send("Emulation.setEmulatedMedia", { features: [] });
+}
+
 async function phonePhase() {
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await send("Emulation.setTouchEmulationEnabled", { enabled: true });
@@ -564,6 +650,8 @@ async function main() {
   await sleep(900);
   await shot("desktop-landing");
   if (phase === "landing" || phase === "all") await phaseLanding();
+  if (phase === "landing" || phase === "all" || phase === "tour") await phaseTour();
+  if (phase === "tour") { check("no console errors or uncaught exceptions", consoleErrors.length === 0, consoleErrors.slice(0, 5).join(" | ")); return; }
   if (phase === "landing") { check("no console errors or uncaught exceptions", consoleErrors.length === 0, consoleErrors.slice(0, 5).join(" | ")); return; }
   await phaseM1();
   if (phase !== "m1") {

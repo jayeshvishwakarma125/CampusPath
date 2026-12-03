@@ -117,3 +117,53 @@ Landing chunk ≤ 250 kB gzip; the workspace chunk must not contain three.js (`W
   decoding is unchanged. New visual fields: settle rank, DFS parent/backtracks, component counts, current event.
 * Truncation: the "showing the first N events" note is wired, but no real trace reaches the 50,000-event cap from
   the UI (largest: DFS, 26,176 events), so it is covered by the API check (`max_events: 10`) only.
+
+## Phase 4: tour, transitions, integration
+
+**S3, handoff (measured, not assumed).** `src/transitions/handoff.ts`: `mapCameraFor(view, viewport)` gives the 2D camera
+for the landing's final top-down view, and `alignmentError(points, camera, mapCam, viewport)` projects real points through
+the three.js camera and the MapView transform. Reference set: 623 building centroids + 375 location anchors.
+`handoff.test.ts` (node, three.js math only), max / mean error in CSS px over the on-screen points:
+
+| Viewport | max | mean | points |
+|---|---|---|---|
+| 1440×900 | 4.69e-13 | 2.77e-13 | 822 |
+| 1024×768 | 3.41e-13 | 2.14e-13 | 781 |
+| 390×844 | 3.46e-13 | 2.56e-13 | 862 |
+| 844×390 | 2.05e-13 | 1.17e-13 | 830 |
+
+The same test confirms that an oblique (70°) view fails the 2 px budget, so the check can fail. At runtime the landing
+measures again with the live scene camera at the end of the descent and records it in
+`document.documentElement.dataset.handoff`. Observed in headless Chrome: `geometric (max 4.69e-13 px over 822 points at
+1440x900)` and `geometric (max 3.46e-13 px over 862 points at 390x844)`. **Mode: geometric handoff.** Crossfade
+(≈300 ms, matching background) is used when WebGL is unavailable, under reduced motion (200 ms fade), or if the runtime
+measurement exceeds 2 px.
+
+* Descent: the camera moves to the 90° view in 900 ms while extrusions flatten (700 ms, from 200 ms); overlays fade;
+  then the workspace opens at the handed-off camera and its chrome staggers in (omnibox 50 ms, controls 100 ms,
+  Home 150 ms). Home reverses: the landing starts top-down and flat, then rises to the opening view.
+* Tour: the six S4 stops, resolved at runtime; 1.6 s camera flights (`easeTravel`); cards show only name, category, and
+  hours/website when present, plus straight-line nearby places. A walk preview comes from `/api/route` only between stops
+  in the same routable component (`samePreviewComponent`), with errors shown through the shared messages. Progress dots,
+  Previous/Next, Skip tour, Exit (Esc), ←/→ keys; jump cuts over the poster under reduced motion. "Directions here" opens
+  the workspace with the destination preset.
+* Accessibility pass: omnibox is a combobox with active-descendant; ticket fields are labelled; tour is a labelled
+  dialog with labelled dots and focus on Next or Directions; Lab transport buttons have aria-labels and keyboard shortcuts;
+  focus rings use lime.
+
+## Bundle sizes (baseline → final)
+
+| Chunk | Baseline (Phase 0) | Final |
+|---|---|---|
+| main JS | 323.69 kB / 104.51 kB gzip | 343.93 kB / 111.81 kB gzip |
+| Landing JS (lazy, three.js) | — | 575.69 kB / 148.87 kB gzip (budget 250 kB) |
+| CSS | 13.22 kB / 3.71 kB gzip | 40.88 kB / 10.54 kB gzip + 8.67 kB / 2.31 kB (landing) |
+| landing_scene.json | — | 120.5 kB / 26.7 kB gzip |
+
+Fonts are separate woff2 files; only latin subsets are requested. `WebGLRenderer` appears only in the Landing chunk.
+
+## Final checks (each run once)
+
+`npm test` 32/32 · `npm run build` clean · `python -m unittest discover -s tests` 89 OK · `node scripts/ui_smoke.mjs`
+108/108 (4 intentional API 4xx counted separately; landing 59 fps under SwiftShader) · `node scripts/api_ui_calls.mjs`
+47/47 · `build_landing_scene.py --check` up to date · protected diff empty.

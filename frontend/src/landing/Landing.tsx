@@ -13,13 +13,36 @@ import { usePrefersReducedMotion } from "../design/motion";
 import { fmtDistance, fmtInt, fmtMinutes } from "../util";
 import { resolveStops, samePreviewComponent } from "../tour/stops";
 import { CampusScene, webglAvailable } from "./scene";
-import { chapterViews, sampleViews, type View } from "./views";
+import { chapterViews, fitSpan, mixView, sampleViews, type View } from "./views";
+import { easeTravel } from "../design/easing";
+import { alignmentError, chooseHandoff, mapCameraFor, type HandoffMode, type MapCamera } from "../transitions/handoff";
+import Tour from "../tour/Tour";
 import { CTA_LIVE_SECONDS, REVEAL_TOTAL } from "./reveal";
 import { buildingCategories, CATEGORY_ORDER, type SceneFile } from "./sceneData";
 import Poster from "./Poster";
 import "./landing.css";
 
 export type EnterTarget = "explore" | "find" | "lab";
+
+export interface EnterOptions {
+  /** Equivalent 2D camera for a geometric 3D→2D handoff (null → crossfade). */
+  camera?: MapCamera | null;
+  handoff?: HandoffMode;
+  /** Location id preset as the route destination ("Directions here" in the tour). */
+  destination?: string;
+}
+
+interface Override {
+  from: View;
+  to: View;
+  t0: number;
+  dur: number;
+  flatFrom: number;
+  flatTo: number;
+  flatDelay: number;
+  flatDur: number;
+  done?: () => void;
+}
 
 export interface LandingProps {
   world: World | null;
@@ -28,9 +51,9 @@ export interface LandingProps {
   error: { title: string; body: string } | null;
   pendingEnter: EnterTarget | null;
   onRetry(): void;
-  onEnter(t: EnterTarget): void;
-  /** Tour entry (Phase 4); the button is hidden when no stop passes S4. */
-  onTour?: () => void;
+  onEnter(t: EnterTarget, opts?: EnterOptions): void;
+  /** True when returning from the workspace (Home): the scene rises from the top-down view. */
+  arrival?: boolean;
 }
 
 const CHAPTERS = ["Open", "The Place", "Discover", "The Line", "The Lab", "Begin"];
@@ -53,7 +76,12 @@ export default function Landing(p: LandingProps) {
   const ringRef = useRef<HTMLDivElement>(null);
   const hoverRef = useRef<HTMLDivElement>(null);
   const liveRef = useRef<HTMLDivElement>(null);
-  const store = useRef({ p: 0, skip: false, hoverCat: -1, pointer: null as null | { x: number; y: number; touch: boolean }, anchors: [0, 0.2, 0.4, 0.6, 0.8, 1] });
+  const store = useRef({
+    p: 0, skip: false, hoverCat: -1, pointer: null as null | { x: number; y: number; touch: boolean }, anchors: [0, 0.2, 0.4, 0.6, 0.8, 1],
+    override: null as Override | null, lastView: null as View | null, tourView: null as View | null, tourActive: false, views: [] as View[],
+  });
+  const [leaving, setLeaving] = useState<HandoffMode | "reduced" | null>(null);
+  const [tourOpen, setTourOpen] = useState(false);
   const [chapter, setChapter] = useState(0);
   const [ctaLive, setCtaLive] = useState(false);
   const [sceneFile, setSceneFile] = useState<SceneFile | null>(null);
@@ -179,7 +207,7 @@ export default function Landing(p: LandingProps) {
         const xs = r.geometry.map((q) => q[0]), zs = r.geometry.map((q) => q[1]);
         routeBox = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
       }
-      views = chapterViews({
+      views = store.current.views = chapterViews({
         bounds: world.bounds,
         origin: scene.revealOrigin,
         stop: stopsRef.current?.accepted[0]?.anchor ?? null,
@@ -190,6 +218,13 @@ export default function Landing(p: LandingProps) {
     resize();
     window.addEventListener("resize", resize);
     let revealStart = performance.now();
+    if (arrivalRef.current) {
+      // Home: rise from the top-down view the workspace handed off from
+      revealStart = -1e9;
+      const now0 = performance.now();
+      store.current.override = { from: views[views.length - 1], to: views[0], t0: now0, dur: 900, flatFrom: 0, flatTo: 1, flatDelay: 150, flatDur: 700 };
+      scene.setFlatten(0);
+    }
     let raf = 0;
     let running = true;
     const frames: number[] = [];
@@ -218,11 +253,25 @@ export default function Landing(p: LandingProps) {
       scene.setRevealTime((now - revealStart) / 1000);
       const a = s.anchors;
       views.forEach((v, i) => (v.at = a[i] ?? v.at));
-      const v = sampleViews(views, s.p, easeSettle);
+      let v = s.tourView ?? sampleViews(views, s.p, easeSettle);
+      let finished: (() => void) | undefined;
+      if (s.override) {
+        const o = s.override;
+        const t = Math.max(0, Math.min(1, (now - o.t0) / o.dur));
+        const ft = Math.max(0, Math.min(1, (now - o.t0 - o.flatDelay) / Math.max(1, o.flatDur)));
+        v = mixView(o.from, o.to, easeTravel(t));
+        scene.setFlatten(o.flatFrom + (o.flatTo - o.flatFrom) * easeSettle(ft));
+        if (t >= 1 && ft >= 1) {
+          v = o.to;
+          finished = o.done;
+          s.override = null;
+        }
+      }
+      s.lastView = v;
       scene.setView(v);
       // chapter 3: the route stroke draws linearly as the chapter arrives
       const k = (lo: number, hi: number) => Math.max(0, Math.min(1, (s.p - lo) / Math.max(1e-6, hi - lo)));
-      scene.setRouteDraw(k(a[2] + (a[3] - a[2]) * 0.35, a[3]));
+      scene.setRouteDraw(s.tourActive ? 1 : k(a[2] + (a[3] - a[2]) * 0.35, a[3]));
       // chapter 4: both traces advance by the same event count (A* finishes earlier when it needs fewer events)
       const f4 = k(a[3] + (a[4] - a[3]) * 0.3, a[4]);
       const m = modelsRef.current;
@@ -267,7 +316,7 @@ export default function Landing(p: LandingProps) {
         } else hl.style.opacity = "0";
       }
       // projected labels (≤ 24)
-      const ch = currentChapter(s.p, a);
+      const ch = s.tourActive ? 2 : currentChapter(s.p, a);
       labelsRef.current.forEach((l, i) => {
         const el = labelEls.current[i];
         if (!el) return;
@@ -276,6 +325,7 @@ export default function Landing(p: LandingProps) {
         if (q) el.style.transform = `translate(${q.x}px, ${q.y}px)`;
       });
       scene.render();
+      if (finished) finished();
     };
     const onVis = () => {
       if (document.hidden) {
@@ -361,10 +411,66 @@ export default function Landing(p: LandingProps) {
     nodes: stats?.counts.nodes,
   };
 
+  const arrivalRef = useRef(!!p.arrival);
+
+  /** Descent into the workspace: camera to the top-down view while extrusions flatten, then a measured handoff. */
+  const enter = (target: EnterTarget, opts: EnterOptions = {}) => {
+    if (leaving) return;
+    const sc = sceneRef.current;
+    const s = store.current;
+    if (mode !== "3d" || !sc || reduced || !s.lastView || !p.world || !p.locations) {
+      setLeaving(reduced ? "reduced" : "crossfade");
+      document.documentElement.dataset.handoff = `crossfade (${mode !== "3d" ? "no 3D scene" : reduced ? "reduced motion" : "scene not ready"})`;
+      p.onEnter(target, { ...opts, camera: null, handoff: "crossfade" });
+      return;
+    }
+    setTourOpen(false);
+    s.tourActive = false;
+    s.tourView = null;
+    const finalView = s.views[s.views.length - 1];
+    const world = p.world, locs = p.locations.locations;
+    setLeaving("geometric");
+    s.override = {
+      from: s.lastView, to: finalView, t0: performance.now(), dur: 900, flatFrom: 1, flatTo: 0, flatDelay: 200, flatDur: 700,
+      done: () => {
+        const vp = { width: sc.size.width, height: sc.size.height };
+        const mapCam = mapCameraFor(finalView, vp);
+        const points: [number, number][] = [...world.buildings.map((b) => b.centroid), ...locs.map((l) => l.anchor)];
+        const a = alignmentError(points, sc.camera, mapCam, vp);
+        const m = chooseHandoff(true, a, false);
+        document.documentElement.dataset.handoff = `${m} (max ${a.max.toExponential(2)} px over ${a.count} points at ${vp.width}x${vp.height})`;
+        setLeaving(m);
+        p.onEnter(target, { ...opts, camera: m === "geometric" ? mapCam : null, handoff: m });
+      },
+    };
+  };
+
+  // ---- tour: camera flights between stops (jump cuts in the 2D poster / reduced motion)
+  const tourStop = (i: number, stop: LocationSummary) => {
+    const s = store.current;
+    const sc = sceneRef.current;
+    if (mode !== "3d" || !sc) return;
+    const aspect = sc.size.width / Math.max(1, sc.size.height);
+    const to: View = { elevation: 40, azimuth: -30 + ((i * 23) % 60), span: fitSpan(420, 420, aspect), target: stop.anchor, at: 0 };
+    s.tourActive = true;
+    s.override = { from: s.lastView ?? to, to, t0: performance.now(), dur: 1600, flatFrom: 1, flatTo: 1, flatDelay: 0, flatDur: 1 };
+    s.tourView = to;
+  };
+  const tourEnd = () => {
+    const s = store.current;
+    setTourOpen(false);
+    if (mode !== "3d" || !sceneRef.current) return;
+    const back = sampleViews(s.views, s.p, easeSettle);
+    s.override = { from: s.lastView ?? back, to: back, t0: performance.now(), dur: 900, flatFrom: 1, flatTo: 1, flatDelay: 0, flatDur: 1 };
+    s.tourView = null;
+    s.tourActive = false;
+    sceneRef.current.setRoute(routeRef.current?.route.geometry ?? null);
+  };
+
   const ctas = (
     <div className="ln-ctas">
-      <button className="ln-btn ln-btn-primary" disabled={enterDisabled} onClick={() => p.onEnter("explore")}>Explore the campus</button>
-      <button className="ln-btn ln-btn-outline" disabled={enterDisabled} onClick={() => p.onEnter("find")}>Find a destination</button>
+      <button className="ln-btn ln-btn-primary" disabled={enterDisabled} onClick={() => enter("explore")}>Explore the campus</button>
+      <button className="ln-btn ln-btn-outline" disabled={enterDisabled} onClick={() => enter("find")}>Find a destination</button>
     </div>
   );
 
@@ -372,9 +478,10 @@ export default function Landing(p: LandingProps) {
     <motion.main
       className={`ln ln-${mode}`}
       initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: { duration: 0.3 } }}
+      animate={{ opacity: 1, transition: { duration: reduced || p.arrival ? 0.2 : 0.4 } }}
+      exit={{ opacity: 0, transition: { duration: leaving === "geometric" ? 0.12 : leaving === "reduced" ? 0.2 : 0.3 } }}
       data-mode={mode}
+      data-leaving={leaving ?? undefined}
     >
       {mode === "3d" ? <canvas ref={canvasRef} className="ln-canvas" aria-hidden="true" /> : <Poster world={p.world} />}
       <div className="ln-shade" aria-hidden="true" />
@@ -401,7 +508,25 @@ export default function Landing(p: LandingProps) {
         ))}
       </nav>
 
-      <div className="ln-scroll" ref={scroller} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={() => (store.current.pointer = null)}>
+      {tourOpen && stops && stops.accepted.length > 0 && p.locations && (
+        <Tour
+          stops={stops.accepted}
+          all={p.locations.locations}
+          reduced={reduced || mode !== "3d"}
+          onStop={tourStop}
+          onPreview={(r) => sceneRef.current?.setRoute(r?.geometry ?? null)}
+          onDirections={(id) => {
+            tourEnd();
+            enter("find", { destination: id });
+          }}
+          onSkip={() => {
+            tourEnd();
+            enter("explore");
+          }}
+          onExit={tourEnd}
+        />
+      )}
+      <div className={"ln-scroll" + (tourOpen ? " ln-touring" : "")} ref={scroller} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={() => (store.current.pointer = null)}>
         <section className="ln-sec ln-hero" data-chapter="0">
           <p className="ln-brand t-label"><span className="brand-mark" aria-hidden="true" /> CampusPath · IIT Kanpur</p>
           <h1 className="t-hero ln-h1">Every <em>corner</em><br />has a story.</h1>
@@ -455,11 +580,7 @@ export default function Landing(p: LandingProps) {
                     <li key={s.id}><CategoryGlyph category={s.category} size={14} /> {s.name}</li>
                   ))}
                 </ul>
-                {p.onTour ? (
-                  <button className="ln-btn ln-btn-outline" onClick={p.onTour}>Take the short tour</button>
-                ) : (
-                  <button className="ln-btn ln-btn-outline" disabled>Tour coming soon</button>
-                )}
+                <button className="ln-btn ln-btn-outline" onClick={() => setTourOpen(true)} disabled={!!leaving}>Take the short tour</button>
               </>
             ) : (
               <p className="muted">{stops ? "No tour stops are available in this data." : "Loading places…"}</p>
@@ -503,7 +624,7 @@ export default function Landing(p: LandingProps) {
                 <p className="ln-fine">Same start and destination as above; both play their real engine events, one event per step.</p>
               </>
             ) : traceErr ? <p className="ln-alert">{traceErr}</p> : <p className="muted">Loading traces…</p>}
-            <button className="ln-btn ln-btn-outline" disabled={enterDisabled} onClick={() => p.onEnter("lab")}>Open the Algorithm Lab</button>
+            <button className="ln-btn ln-btn-outline" disabled={enterDisabled} onClick={() => enter("lab")}>Open the Algorithm Lab</button>
           </div>
         </section>
 

@@ -3,7 +3,7 @@ import { AnimatePresence } from "framer-motion";
 import { api, describeError, type LocationsResponse } from "./api";
 import { World } from "./map/world";
 import Workspace from "./components/Workspace";
-import type { EnterTarget } from "./landing/Landing";
+import type { EnterOptions, EnterTarget } from "./landing/Landing";
 
 // The landing (and three.js) lives in its own lazily loaded chunk; the workspace never imports it.
 const Landing = lazy(() => import("./landing/Landing"));
@@ -27,6 +27,8 @@ export default function App() {
   const [data, setData] = useState<AppData | null>(null);
   const [error, setError] = useState<{ title: string; body: string } | null>(null);
   const [entered, setEntered] = useState<EnterTarget | null>(null);
+  const [enterOpts, setEnterOpts] = useState<EnterOptions>({});
+  const [returning, setReturning] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -43,7 +45,20 @@ export default function App() {
   return (
     <AnimatePresence mode="wait">
       {entered && data ? (
-        <Workspace key="ws" data={data} initialMode={MODE_FOR[entered]} focusSearch={entered === "find"} onHome={() => setEntered(null)} />
+        <Workspace
+          key="ws"
+          data={data}
+          initialMode={MODE_FOR[entered]}
+          focusSearch={entered === "find" && !enterOpts.destination}
+          initialCamera={enterOpts.camera ?? null}
+          handoff={enterOpts.handoff ?? "crossfade"}
+          presetDestination={enterOpts.destination ?? null}
+          onHome={() => {
+            setEntered(null);
+            setEnterOpts({});
+            setReturning(true);
+          }}
+        />
       ) : (
         <Suspense key="landing" fallback={<LandingFallback />}>
           <Landing
@@ -52,8 +67,12 @@ export default function App() {
             error={error}
             loading={!data && !error}
             pendingEnter={entered}
+            arrival={returning}
             onRetry={() => setAttempt((a) => a + 1)}
-            onEnter={(t) => setEntered(t)}
+            onEnter={(t, o) => {
+              setEnterOpts(o ?? {});
+              setEntered(t);
+            }}
           />
         </Suspense>
       )}
