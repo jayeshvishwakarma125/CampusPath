@@ -41,6 +41,9 @@ REQUIRED_FILES = [
     "data/original/campus.json", "engine/README.md", "frontend/README.md",
     "scripts/verify_phase1.py",
 ]
+# Tracked files that later steps are explicitly allowed to modify (uncommitted) while a step is
+# being verified. Anything else modified in the working tree is still a failure.
+ALLOWED_MODIFIED = {"scripts/verify_phase1.py"}
 EXPECTED_NODE_MAJOR = 24
 MIN_PYTHON = (3, 11)
 
@@ -335,7 +338,9 @@ def step_a():
     rc, tracked = git("ls-files", "--", "reference/")
     r.check("reference/ is untracked", tracked == "", tracked)
     rc, mod = git("diff", "--name-only")
-    r.check("no tracked file modified in working tree", mod == "", mod)
+    unexpected = sorted(set(mod.splitlines()) - ALLOWED_MODIFIED)
+    r.check("no tracked file modified in working tree (except allowed: %s)" % sorted(ALLOWED_MODIFIED),
+            not unexpected, unexpected)
     rc, staged = git("diff", "--cached", "--name-only")
     r.check("nothing staged", staged == "", staged)
 
@@ -368,8 +373,166 @@ def step_a():
 
     # --- repo status limited to expected paths (informational guard)
     rc, status = git("status", "--short")
-    changed_tracked = [l for l in status.splitlines() if not l.startswith("??")]
-    r.check("git status shows no changes to tracked files", not changed_tracked, changed_tracked)
+    changed_tracked = [l for l in status.splitlines()
+                       if not l.startswith("??") and l.split(None, 1)[-1] not in ALLOWED_MODIFIED]
+    r.check("git status shows no changes to tracked files (except allowed)", not changed_tracked, changed_tracked)
+
+    print_summary(r)
+    return r
+
+
+STEP_A_COMMIT = "5e3123f36642aa5f30e1048b77b4a4433b9730aa"
+ANALYSIS_DIR = ROOT / "preprocessing" / "analysis"
+RESULTS_DIR = ANALYSIS_DIR / "results"
+NOTES = ROOT / "docs" / "analysis_notes.md"
+RESULT_FILES = {
+    "inventory.json": ["keys", "top_level_keys", "roads_facets"],
+    "reference_rules.json": ["line_references", "runtime_modifications", "coordinate_scale"],
+    "graph_stats.json": ["nodes", "segments", "structural_components", "routable_components",
+                         "default_block_effect"],
+    "destinations.json": ["search_items", "direction_destinations_excluding_lanes"],
+    "snap_analysis.json": ["sets"],
+    "data_quality.json": ["missing", "duplicate_names", "scale_plausibility"],
+}
+PLACEHOLDER_WORDS = ["TODO", "TBD", "FIXME", "XXX", "lorem ipsum", "<placeholder>", "PLACEHOLDER", "to be filled"]
+PROTECTED_DIRS = [ORIG_DIR, REF_DIR]
+# Step C/D/E locations that must still contain only their Step A placeholders
+STEP_CDE_DIRS = ["contracts/schemas", "tests/oracle", "tests/fixtures", "data/processed",
+                 "preprocessing/campuspath_prep"]
+
+
+def results_hash():
+    import json
+    out = {}
+    for name in RESULT_FILES:
+        p = RESULTS_DIR / name
+        out[name] = sha256_file(p) if p.is_file() else None
+    return out
+
+
+def step_b():
+    import json
+    import os
+    import re
+    r = Results()
+    print("Python  :", sys.version.split()[0])
+    # ---- protected data unchanged (hash-based, against the Step A baseline files)
+    meta, sections = parse_checksums()
+    manifest = parse_tree_manifest()
+    ofiles = folder_files(ORIG_DIR)
+    r.check("protected: ZIP SHA-256 equals CHECKSUMS.txt",
+            sections["zip"]["iitk-3d-map-main.zip"] == sha256_file(ZIP_PATH))
+    r.check("protected: original tree equals checksums/original_tree.sha256 (%d files)" % len(manifest),
+            {"iitk-3d-map-main/" + k: v[0] for k, v in ofiles.items()} == manifest)
+    r.check("protected: reference copy identical to original tree", folder_files(REF_DIR) == ofiles)
+    r.check("protected: data/original/campus.json equals CHECKSUMS.txt",
+            sha256_file(DATA_ORIG) == sections["campus_json_copy"]["data/original/campus.json"])
+    r.check("protected: data/original/campus.json equals original campus.json",
+            sha256_file(DATA_ORIG) == sha256_file(ORIG_DIR / "campus.json"))
+    stray = [str(p.relative_to(ROOT)) for base in PROTECTED_DIRS for p in base.rglob("*")
+             if "__pycache__" in p.parts or p.suffix == ".pyc"]
+    r.check("protected: no cache or bytecode files inside protected folders", not stray, stray)
+
+    # ---- result files exist and parse
+    loaded = {}
+    for name, keys in RESULT_FILES.items():
+        p = RESULTS_DIR / name
+        ok = p.is_file()
+        r.check("results file exists: " + name, ok)
+        if ok:
+            try:
+                loaded[name] = json.loads(p.read_text(encoding="utf-8"))
+                r.check("results file parses and has required keys: " + name,
+                        all(k in loaded[name] for k in keys), [k for k in keys if k not in loaded[name]])
+                text = p.read_bytes()
+                r.check("results file is LF, no BOM, ends with newline: " + name,
+                        b"\r" not in text and not text.startswith(b"\xef\xbb\xbf") and text.endswith(b"\n"))
+                r.check("results file has no absolute paths or timestamps: " + name,
+                        # drive-letter paths (not preceded by a letter, so https:// is not a match)
+                        not re.search(rb"(?<![A-Za-z0-9])[A-Za-z]:(?:\\\\?|/(?!/))|/Users/|"
+                                      rb"\b20\d\d-\d\d-\d\dT\d\d:\d\d", text))
+            except ValueError as exc:
+                r.check("results file parses: " + name, False, str(exc))
+
+    # ---- two consecutive runs are byte-identical (really executes run_all.py twice)
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    hashes = []
+    for i in (1, 2):
+        proc = subprocess.run([sys.executable, str(ANALYSIS_DIR / "run_all.py")], capture_output=True,
+                              text=True, env=env, cwd=str(ROOT))
+        r.check("run_all.py run %d exits 0" % i, proc.returncode == 0, proc.stderr[-300:])
+        hashes.append(results_hash())
+    r.check("two consecutive run_all.py runs give byte-identical results",
+            hashes[0] == hashes[1] and all(hashes[0].values()),
+            [k for k in hashes[0] if hashes[0][k] != hashes[1][k]])
+
+    # ---- analysis scripts do not touch protected paths
+    forbidden = re.compile(r"open\([^)]*(iitk-3d-map-main[/\\]|reference[^)]*['\"]\s*,\s*['\"]w)|"
+                           r"write_(text|bytes)\([^)]*reference")
+    bad = [p.name for p in ANALYSIS_DIR.glob("*.py") if forbidden.search(p.read_text(encoding="utf-8"))]
+    r.check("analysis scripts contain no writes into reference/ or originals", not bad, bad)
+    r.check("analysis scripts only write via write_result() under results/",
+            all("write_result(" in p.read_text(encoding="utf-8") or p.name in ("_common.py", "run_all.py",
+                                                                              "runtime_model.py")
+                for p in ANALYSIS_DIR.glob("*.py")))
+
+    # ---- notes file
+    r.check("docs/analysis_notes.md exists", NOTES.is_file())
+    if NOTES.is_file():
+        text = NOTES.read_text(encoding="utf-8")
+        lines = text.splitlines()
+        r.check("notes: at most 400 lines (%d)" % len(lines), len(lines) <= 400)
+        low = text.lower()
+        found = [w for w in PLACEHOLDER_WORDS if w.lower() in low]
+        r.check("notes: no placeholder text", not found, found)
+        refd = set(re.findall(r"results/([A-Za-z_]+\.json)", text))
+        r.check("notes: every referenced results file exists",
+                bool(refd) and all((RESULTS_DIR / f).is_file() for f in refd), sorted(refd))
+        r.check("notes: reference all six results files", refd >= set(RESULT_FILES), sorted(set(RESULT_FILES) - refd))
+        r.check("notes: state scale status unverified_reference_formula_only",
+                "unverified_reference_formula_only" in text)
+        for h in ("Inputs for Step C", "iscrepanc"):
+            r.check("notes: has section containing '%s'" % h, h in text)
+        gs = loaded.get("graph_stats.json")
+        if gs:
+            sc0, rc0 = gs["structural_components"]["rows"][0], gs["routable_components"]["rows"][0]
+            for label, val in (("node count", gs["nodes"]["count"]), ("ok segments", gs["segments"]["ok_count"]),
+                               ("structural main nodes", sc0["node_count"]),
+                               ("routable main nodes", rc0["node_count"]),
+                               ("routable component count", gs["routable_components"]["count"]),
+                               ("structural component count", gs["structural_components"]["count"])):
+                r.check("notes contain current %s (%s)" % (label, val),
+                        re.search(r"(?<![\d.])%s(?![\d])" % re.escape(format(val, ",")), text) is not None or
+                        re.search(r"(?<![\d.])%d(?![\d])" % val, text) is not None)
+        sn = loaded.get("snap_analysis.json")
+        if sn:
+            first = next(iter(sn["sets"].values()))
+            r.check("notes contain current snap max distance (%s)" % first["max_m"],
+                    ("%.1f" % first["max_m"]) in text or str(first["max_m"]) in text)
+
+    # ---- no Step C/D/E work leaked in
+    for d in STEP_CDE_DIRS:
+        extra = [p.name for p in (ROOT / d).iterdir() if p.name != ".gitkeep"] if (ROOT / d).is_dir() else ["<missing dir>"]
+        r.check("no Step C/D/E files yet in " + d, not extra, extra)
+    cjs = [str(p) for p in ROOT.rglob("*.cjs") if "reference" not in p.parts and "iitk-3d-map-main" not in p.parts]
+    r.check("no Node scripts (*.cjs, package.json) created", not cjs and not (ROOT / "package.json").exists(), cjs)
+    for d in ("engine", "frontend"):
+        names = sorted(p.name for p in (ROOT / d).iterdir())
+        r.check("%s/ still only the placeholder README" % d, names == ["README.md"], names)
+
+    # ---- git safety
+    initial = meta.get("initial_commit", "")
+    rc, _ = git("merge-base", "--is-ancestor", initial, "HEAD")
+    r.check("initial commit is an ancestor of HEAD", rc == 0)
+    rc, _ = git("merge-base", "--is-ancestor", STEP_A_COMMIT, "HEAD")
+    r.check("Step A commit is an ancestor of HEAD", rc == 0)
+    rc, staged = git("diff", "--cached", "--name-only")
+    r.check("nothing staged", staged == "", staged)
+    rc, mod = git("diff", "--name-only")
+    unexpected = sorted(set(mod.splitlines()) - ALLOWED_MODIFIED)
+    r.check("no tracked file modified (except allowed: %s)" % sorted(ALLOWED_MODIFIED), not unexpected, unexpected)
+    rc, tracked = git("ls-files", "--", "iitk-3d-map-main/", "reference/")
+    r.check("original folder and reference remain untracked", tracked == "", tracked)
 
     print_summary(r)
     return r
@@ -383,7 +546,7 @@ def print_summary(r):
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--step", choices=list("A"), help="run verification for a step")
+    ap.add_argument("--step", choices=list("AB"), help="run verification for a step")
     ap.add_argument("--write-baseline", action="store_true",
                     help="create checksums/original_tree.sha256 and CHECKSUMS.txt once")
     ap.add_argument("--force", action="store_true", help="allow --write-baseline to overwrite")
@@ -392,6 +555,8 @@ def main():
         return write_baseline(args.force)
     if args.step == "A":
         return 1 if step_a().failed else 0
+    if args.step == "B":
+        return 1 if step_b().failed else 0
     ap.print_help()
     return 2
 

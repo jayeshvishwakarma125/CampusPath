@@ -1,0 +1,1415 @@
+{
+  "areas_facets": {
+    "by_type_t": {
+      "apron": 1,
+      "bleachers": 1,
+      "park": 27,
+      "parking": 9,
+      "pitch:": 1,
+      "pitch:badminton": 3,
+      "pitch:basketball": 15,
+      "pitch:field_hockey": 1,
+      "pitch:roller_skating": 1,
+      "pitch:soccer": 2,
+      "pitch:squash": 1,
+      "pitch:tennis": 7,
+      "pitch:volleyball": 8,
+      "resid": 25,
+      "retail": 3,
+      "solar": 1,
+      "sports": 4,
+      "track": 1,
+      "water": 4,
+      "wood": 5
+    }
+  },
+  "buildings_facets": {
+    "by_type": {
+      "construction": 1,
+      "dormitory": 71,
+      "hospital": 1,
+      "house": 74,
+      "kindergarten": 1,
+      "office": 1,
+      "pavilion": 1,
+      "residential": 110,
+      "retail": 10,
+      "school": 4,
+      "train_station": 1,
+      "university": 66,
+      "yes": 272
+    },
+    "named": 191,
+    "unnamed": 422,
+    "with_ab": 2,
+    "with_alt": 13,
+    "with_fn": 185,
+    "with_multiple_rings": 4
+  },
+  "coordinate_layouts": {
+    "areas.r": {
+      "field": "r",
+      "flat_lists": 0,
+      "non_finite": 0,
+      "odd_length": 0,
+      "records_with_field": 120,
+      "ring_lists": 120
+    },
+    "buildings.r": {
+      "field": "r",
+      "flat_lists": 0,
+      "non_finite": 0,
+      "odd_length": 0,
+      "records_with_field": 613,
+      "ring_lists": 613
+    },
+    "dlines.p": {
+      "field": "p",
+      "flat_lists": 54,
+      "non_finite": 0,
+      "odd_length": 0,
+      "records_with_field": 54,
+      "ring_lists": 0
+    },
+    "lamps / trees (x,z pairs)": {
+      "lamp_len": [
+        2
+      ],
+      "lamps": 23,
+      "tree_len": [
+        2
+      ],
+      "trees": 20
+    },
+    "links.q": {
+      "field": "q",
+      "flat_lists": 51,
+      "non_finite": 0,
+      "odd_length": 0,
+      "records_with_field": 51,
+      "ring_lists": 0
+    },
+    "rails (flat arrays)": {
+      "count": 3,
+      "odd_length": 0
+    },
+    "roads.p": {
+      "field": "p",
+      "flat_lists": 1135,
+      "non_finite": 0,
+      "odd_length": 0,
+      "records_with_field": 1135,
+      "ring_lists": 0
+    }
+  },
+  "dlines_facets": {
+    "by_type_t": {
+      "canal": 1,
+      "corridor": 29,
+      "ditch": 1,
+      "fence": 2,
+      "hedge": 1,
+      "metro": 9,
+      "power": 5,
+      "wall": 6
+    }
+  },
+  "dpts_facets": {
+    "by_type_t": {
+      "atm": 1,
+      "bike": 5,
+      "bus": 1,
+      "comm_tower": 2,
+      "entrance": 143,
+      "entrance_main": 13,
+      "ev": 1,
+      "fountain": 2,
+      "gate": 16,
+      "helipad": 4,
+      "hn": 40,
+      "hydrant": 1,
+      "lift_gate": 3,
+      "planter": 4,
+      "post": 1,
+      "power_tower": 12,
+      "toilets": 9,
+      "water": 6,
+      "water_tower": 3
+    },
+    "named": 45
+  },
+  "empty_keys": [
+    "labels",
+    "points",
+    "walks"
+  ],
+  "info_facets": {
+    "by_kind_k": {
+      "<none>": 94,
+      "alcohol": 1,
+      "artwork": 1,
+      "association": 1,
+      "atm": 3,
+      "bakery": 1,
+      "bank": 5,
+      "books": 2,
+      "cafe": 4,
+      "childcare": 1,
+      "cinema": 1,
+      "clothes": 1,
+      "community_centre": 1,
+      "confectionery": 1,
+      "conference_centre": 1,
+      "convenience": 1,
+      "copyshop": 1,
+      "coworking": 1,
+      "dairy": 2,
+      "dry_cleaning": 2,
+      "electronics": 2,
+      "fast_food": 19,
+      "fire_station": 1,
+      "fitness_centre": 4,
+      "fuel": 1,
+      "general": 3,
+      "government": 2,
+      "greengrocer": 1,
+      "hairdresser": 3,
+      "health_food": 1,
+      "hospital": 1,
+      "hostel": 2,
+      "ice_cream": 1,
+      "laundry": 3,
+      "library": 2,
+      "park": 4,
+      "parking": 3,
+      "pharmacy": 1,
+      "pitch": 11,
+      "place_of_worship": 3,
+      "playground": 2,
+      "police": 1,
+      "research": 8,
+      "research_institute": 1,
+      "restaurant": 19,
+      "school": 3,
+      "security": 1,
+      "shoes": 1,
+      "sports": 1,
+      "sports_centre": 6,
+      "stationery": 1,
+      "supermarket": 1,
+      "swimming_pool": 1,
+      "tailor": 1,
+      "theatre": 1,
+      "toilets": 1,
+      "university": 11,
+      "yes": 2
+    },
+    "osm_by_prefix": {
+      "node": 99,
+      "relation": 3,
+      "way": 153
+    },
+    "with_hours_h": 26,
+    "with_level_lv": 81,
+    "with_operator_op": 23,
+    "with_osm": 255,
+    "with_short_name_sh": 47,
+    "with_website_web": 44
+  },
+  "keys": {
+    "areas": {
+      "count": 120,
+      "empty": false,
+      "fields": {
+        "r": {
+          "count": 120,
+          "types": {
+            "list": 120
+          }
+        },
+        "t": {
+          "count": 120,
+          "types": {
+            "str": 120
+          },
+          "values": {
+            "apron": 1,
+            "bleachers": 1,
+            "park": 27,
+            "parking": 9,
+            "pitch:": 1,
+            "pitch:badminton": 3,
+            "pitch:basketball": 15,
+            "pitch:field_hockey": 1,
+            "pitch:roller_skating": 1,
+            "pitch:soccer": 2,
+            "pitch:squash": 1,
+            "pitch:tennis": 7,
+            "pitch:volleyball": 8,
+            "resid": 25,
+            "retail": 3,
+            "solar": 1,
+            "sports": 4,
+            "track": 1,
+            "water": 4,
+            "wood": 5
+          }
+        }
+      },
+      "json_type": "list",
+      "record_kind": "object",
+      "sample": {
+        "r": [
+          [
+            -564.7,
+            1438.3,
+            -564.7,
+            1448.2,
+            -554.2,
+            1454.6,
+            "...(36 items)"
+          ]
+        ],
+        "t": "water"
+      }
+    },
+    "buildings": {
+      "count": 613,
+      "empty": false,
+      "fields": {
+        "ab": {
+          "count": 2,
+          "types": {
+            "str": 2
+          },
+          "values": {
+            "FBA": 1,
+            "KD": 1
+          }
+        },
+        "alt": {
+          "count": 13,
+          "types": {
+            "list": 13
+          }
+        },
+        "feat": {
+          "count": 1,
+          "types": {
+            "int": 1
+          },
+          "values": {
+            "1": 1
+          }
+        },
+        "fn": {
+          "count": 185,
+          "distinct_values": 184,
+          "types": {
+            "str": 185
+          }
+        },
+        "hn": {
+          "count": 146,
+          "distinct_values": 146,
+          "types": {
+            "str": 146
+          }
+        },
+        "l": {
+          "count": 176,
+          "types": {
+            "float": 138,
+            "int": 38
+          },
+          "values": {
+            "1": 20,
+            "1.0": 27,
+            "2": 8,
+            "2.0": 34,
+            "3": 3,
+            "3.0": 41,
+            "4.0": 19,
+            "5": 5,
+            "5.0": 1,
+            "6": 1,
+            "6.0": 3,
+            "7": 1,
+            "7.0": 12,
+            "8.0": 1
+          }
+        },
+        "ml": {
+          "count": 1,
+          "types": {
+            "float": 1
+          },
+          "values": {
+            "2.0": 1
+          }
+        },
+        "n": {
+          "count": 191,
+          "distinct_values": 191,
+          "types": {
+            "str": 191
+          }
+        },
+        "r": {
+          "count": 613,
+          "types": {
+            "list": 613
+          }
+        },
+        "rs": {
+          "count": 32,
+          "types": {
+            "str": 32
+          },
+          "values": {
+            "flat": 32
+          }
+        },
+        "s": {
+          "count": 613,
+          "types": {
+            "str": 613
+          },
+          "values": {
+            "n": 607,
+            "o": 6
+          }
+        },
+        "src": {
+          "count": 16,
+          "types": {
+            "str": 16
+          },
+          "values": {
+            "aerial": 16
+          }
+        },
+        "sty": {
+          "count": 134,
+          "types": {
+            "str": 134
+          },
+          "values": {
+            "assoc": 1,
+            "fire": 1,
+            "hall1": 32,
+            "hall10": 8,
+            "hall1m": 29,
+            "hall3": 15,
+            "hallB": 39,
+            "nescafe": 1,
+            "oldshop": 3,
+            "shop": 4,
+            "vh": 1
+          }
+        },
+        "t": {
+          "count": 613,
+          "types": {
+            "str": 613
+          },
+          "values": {
+            "construction": 1,
+            "dormitory": 71,
+            "hospital": 1,
+            "house": 74,
+            "kindergarten": 1,
+            "office": 1,
+            "pavilion": 1,
+            "residential": 110,
+            "retail": 10,
+            "school": 4,
+            "train_station": 1,
+            "university": 66,
+            "yes": 272
+          }
+        },
+        "x4": {
+          "count": 14,
+          "types": {
+            "int": 14
+          },
+          "values": {
+            "1": 14
+          }
+        }
+      },
+      "json_type": "list",
+      "record_kind": "object",
+      "sample": {
+        "fn": "New RA Hostel",
+        "l": 2.0,
+        "n": "New RA Hostel",
+        "r": [
+          [
+            -312.5,
+            938.4,
+            -312.3,
+            957.3,
+            -303.0,
+            957.2,
+            "...(144 items)"
+          ],
+          [
+            -229.4,
+            944.2,
+            -214.9,
+            943.9,
+            -214.8,
+            951.0,
+            "...(8 items)"
+          ],
+          [
+            -299.1,
+            945.0,
+            -272.5,
+            944.6,
+            -272.4,
+            952.0,
+            "...(8 items)"
+          ]
+        ],
+        "s": "n",
+        "t": "residential"
+      }
+    },
+    "dlines": {
+      "count": 54,
+      "empty": false,
+      "fields": {
+        "lv": {
+          "count": 12,
+          "types": {
+            "float": 12
+          },
+          "values": {
+            "1.0": 12
+          }
+        },
+        "p": {
+          "count": 54,
+          "types": {
+            "list": 54
+          }
+        },
+        "src": {
+          "count": 1,
+          "types": {
+            "str": 1
+          },
+          "values": {
+            "aerial": 1
+          }
+        },
+        "t": {
+          "count": 54,
+          "types": {
+            "str": 54
+          },
+          "values": {
+            "canal": 1,
+            "corridor": 29,
+            "ditch": 1,
+            "fence": 2,
+            "hedge": 1,
+            "metro": 9,
+            "power": 5,
+            "wall": 6
+          }
+        },
+        "w": {
+          "count": 1,
+          "types": {
+            "float": 1
+          },
+          "values": {
+            "15.0": 1
+          }
+        },
+        "x4": {
+          "count": 6,
+          "types": {
+            "int": 6
+          },
+          "values": {
+            "1": 6
+          }
+        }
+      },
+      "json_type": "list",
+      "record_kind": "object",
+      "sample": {
+        "p": [
+          -569.0,
+          947.9,
+          -569.0,
+          948.9,
+          -569.0,
+          949.9,
+          "...(214 items)"
+        ],
+        "t": "wall",
+        "x4": 1
+      }
+    },
+    "dpts": {
+      "count": 267,
+      "empty": false,
+      "fields": {
+        "n": {
+          "count": 45,
+          "distinct_values": 45,
+          "types": {
+            "str": 45
+          }
+        },
+        "r": {
+          "count": 11,
+          "types": {
+            "float": 11
+          },
+          "values": {
+            "11.1": 4,
+            "19.3": 1,
+            "2.3": 1,
+            "4.7": 1,
+            "5.2": 1,
+            "6.3": 2,
+            "9.7": 1
+          }
+        },
+        "t": {
+          "count": 267,
+          "types": {
+            "str": 267
+          },
+          "values": {
+            "atm": 1,
+            "bike": 5,
+            "bus": 1,
+            "comm_tower": 2,
+            "entrance": 143,
+            "entrance_main": 13,
+            "ev": 1,
+            "fountain": 2,
+            "gate": 16,
+            "helipad": 4,
+            "hn": 40,
+            "hydrant": 1,
+            "lift_gate": 3,
+            "planter": 4,
+            "post": 1,
+            "power_tower": 12,
+            "toilets": 9,
+            "water": 6,
+            "water_tower": 3
+          }
+        },
+        "x": {
+          "count": 267,
+          "distinct_values": 216,
+          "types": {
+            "float": 267
+          }
+        },
+        "z": {
+          "count": 267,
+          "distinct_values": 218,
+          "types": {
+            "float": 267
+          }
+        }
+      },
+      "json_type": "list",
+      "record_kind": "object",
+      "sample": {
+        "r": 4.7,
+        "t": "water_tower",
+        "x": -888.1,
+        "z": 144.5
+      }
+    },
+    "info": {
+      "count": 255,
+      "empty": false,
+      "fields": {
+        "alt": {
+          "count": 11,
+          "types": {
+            "str": 11
+          },
+          "values": {
+            "Central School": 1,
+            "DOSA;DOSA Office": 1,
+            "Dean of Academic Affairs;Academic Section;Academic Affairs": 1,
+            "Faculty Affairs": 1,
+            "Hall 14": 1,
+            "KD": 1,
+            "Kargil Chowk;Kargil Heights": 1,
+            "Main Ground;Cricket ground": 1,
+            "Mess Hall 14": 1,
+            "New FB;FBA;Administrative Building;Admin": 1,
+            "RM building iitk": 1
+          }
+        },
+        "cu": {
+          "count": 12,
+          "types": {
+            "str": 12
+          },
+          "values": {
+            "burger": 1,
+            "coffee_shop": 2,
+            "indian": 1,
+            "juice;ice_cream": 1,
+            "pizza": 3,
+            "regional": 1,
+            "rolls": 1,
+            "sandwich": 1,
+            "sandwich,_samosa,_paranthas,_and_other_regular_indian_foods": 1
+          }
+        },
+        "ds": {
+          "count": 5,
+          "types": {
+            "str": 5
+          },
+          "values": {
+            "Contributed by 1989 batch": 1,
+            "Contributed by the class of 1967 to their alma mater": 1,
+            "Department of Aerospace Engineering": 1,
+            "Department of Computer Science and Engineering": 1,
+            "University clinic": 1
+          }
+        },
+        "h": {
+          "count": 26,
+          "types": {
+            "str": 26
+          },
+          "values": {
+            "08:00-22:30": 2,
+            "14:00-02:00": 1,
+            "24/7": 5,
+            "Mo-Fr 08:00-23:59; Sa 09:00-23:59; Su,PH 09:00-17:30": 1,
+            "Mo-Fr 09:00-17:00": 2,
+            "Mo-Fr 09:00-18:00": 1,
+            "Mo-Fr 10:00-17:30": 1,
+            "Mo-Fr 9:00-18:00": 1,
+            "Mo-Sa 09:00-18:00": 1,
+            "Mo-Su 07:00-22:00": 1,
+            "Mo-Su 07:30-21:30": 1,
+            "Mo-Su 08:00-23:00": 1,
+            "Mo-Su 09:00-21:00+": 1,
+            "Mo-Su 10:00-20:00; Fr off": 1,
+            "Mo-Su 10:00-20:00; Tu off": 1,
+            "Mo-Su 11:00-21:00": 1,
+            "Mo-Su 14:00-02:00": 2,
+            "Mo-Su 14:00-2:00": 1,
+            "Tu-Su 11:00-23:00": 1
+          }
+        },
+        "k": {
+          "count": 161,
+          "distinct_values": 57,
+          "types": {
+            "str": 161
+          }
+        },
+        "lv": {
+          "count": 81,
+          "types": {
+            "str": 81
+          },
+          "values": {
+            "0": 39,
+            "0,1,2": 1,
+            "1": 35,
+            "2": 4,
+            "3": 2
+          }
+        },
+        "n": {
+          "count": 255,
+          "distinct_values": 226,
+          "types": {
+            "str": 255
+          }
+        },
+        "op": {
+          "count": 23,
+          "types": {
+            "str": 23
+          },
+          "values": {
+            "Bikanervala Private Limited": 2,
+            "Burger Belly": 1,
+            "Department of Computer Science and Engineering": 1,
+            "ICICI Bank": 1,
+            "IHUB NTIHAC Foundation": 1,
+            "IIT Kanpur": 6,
+            "Indian Institute Of Technology Kanpur": 1,
+            "State Bank of India": 1,
+            "Students' Gymkhana": 1,
+            "Union Bank of India": 1,
+            "Uttar Pradesh Metro Rail Corporation": 1,
+            "Uttar Pradesh Metro Rail Corporation Limited": 6
+          }
+        },
+        "osm": {
+          "count": 255,
+          "distinct_values": 255,
+          "types": {
+            "str": 255
+          }
+        },
+        "ph": {
+          "count": 13,
+          "types": {
+            "str": 13
+          },
+          "values": {
+            "+91 1860 266 0010": 1,
+            "+91 512 2597354;+91 512 2597770": 1,
+            "+91 5122594433": 1,
+            "+91 94151 27064": 1,
+            "+91 94546 88634": 1,
+            "+91 95195 57485": 1,
+            "+91-7311133336": 1,
+            "+91-7607713162": 1,
+            "+91-7905471491": 1,
+            "+91-9795954433": 1,
+            "+91-9936309179": 1,
+            "05122597777": 1,
+            "05126797792": 1
+          }
+        },
+        "sh": {
+          "count": 47,
+          "distinct_values": 40,
+          "types": {
+            "str": 47
+          }
+        },
+        "wc": {
+          "count": 14,
+          "types": {
+            "str": 14
+          },
+          "values": {
+            "no": 2,
+            "yes": 12
+          }
+        },
+        "web": {
+          "count": 44,
+          "distinct_values": 40,
+          "types": {
+            "str": 44
+          }
+        },
+        "x": {
+          "count": 255,
+          "distinct_values": 241,
+          "types": {
+            "float": 254,
+            "int": 1
+          }
+        },
+        "z": {
+          "count": 255,
+          "distinct_values": 243,
+          "types": {
+            "float": 253,
+            "int": 2
+          }
+        }
+      },
+      "json_type": "list",
+      "record_kind": "object",
+      "sample": {
+        "h": "Mo-Fr 08:00-23:59; Sa 09:00-23:59; Su,PH 09:00-17:30",
+        "k": "library",
+        "n": "P K Kelkar Library",
+        "op": "IIT Kanpur",
+        "osm": "relation/20322513",
+        "web": "https://pkklib.iitk.ac.in",
+        "x": -79.5,
+        "z": 112.2
+      }
+    },
+    "labels": {
+      "count": 0,
+      "empty": true,
+      "json_type": "list"
+    },
+    "lamps": {
+      "array_lengths": {
+        "2": 23
+      },
+      "count": 23,
+      "empty": false,
+      "json_type": "list",
+      "record_kind": "array",
+      "sample": [
+        68.1,
+        265.9
+      ]
+    },
+    "lanes": {
+      "count": 58,
+      "empty": false,
+      "fields": {
+        "n": {
+          "count": 58,
+          "distinct_values": 47,
+          "types": {
+            "str": 58
+          }
+        },
+        "x": {
+          "count": 58,
+          "distinct_values": 57,
+          "types": {
+            "float": 58
+          }
+        },
+        "z": {
+          "count": 58,
+          "distinct_values": 58,
+          "types": {
+            "float": 58
+          }
+        }
+      },
+      "json_type": "list",
+      "record_kind": "object",
+      "sample": {
+        "n": "IIT Kanpur Main Road",
+        "x": 354.0,
+        "z": 302.9
+      }
+    },
+    "links": {
+      "count": 51,
+      "empty": false,
+      "fields": {
+        "ax": {
+          "count": 51,
+          "types": {
+            "str": 51
+          },
+          "values": {
+            "x": 28,
+            "z": 23
+          }
+        },
+        "lv": {
+          "count": 51,
+          "types": {
+            "int": 51
+          },
+          "values": {
+            "1": 51
+          }
+        },
+        "q": {
+          "count": 51,
+          "types": {
+            "list": 51
+          }
+        },
+        "s": {
+          "count": 51,
+          "types": {
+            "str": 51
+          },
+          "values": {
+            "hall1": 19,
+            "hall10": 2,
+            "hall1m": 7,
+            "hall3": 10,
+            "hallB": 13
+          }
+        }
+      },
+      "json_type": "list",
+      "record_kind": "object",
+      "sample": {
+        "ax": "z",
+        "lv": 1,
+        "q": [
+          -293.0,
+          366.2,
+          -289.6,
+          366.2,
+          -289.6,
+          509.6,
+          "...(8 items)"
+        ],
+        "s": "hall1"
+      }
+    },
+    "places": {
+      "count": 168,
+      "empty": false,
+      "fields": {
+        "a": {
+          "count": 168,
+          "distinct_values": 55,
+          "types": {
+            "int": 168
+          }
+        },
+        "alt": {
+          "count": 8,
+          "types": {
+            "list": 8
+          }
+        },
+        "c": {
+          "count": 168,
+          "types": {
+            "str": 168
+          },
+          "values": {
+            "academic": 29,
+            "civic": 32,
+            "food": 34,
+            "health": 2,
+            "hostel": 22,
+            "shop": 30,
+            "sports": 17,
+            "worship": 2
+          }
+        },
+        "n": {
+          "count": 168,
+          "distinct_values": 165,
+          "types": {
+            "str": 168
+          }
+        },
+        "s": {
+          "count": 168,
+          "types": {
+            "str": 168
+          },
+          "values": {
+            "n": 156,
+            "o": 12
+          }
+        },
+        "x": {
+          "count": 168,
+          "distinct_values": 156,
+          "types": {
+            "float": 163,
+            "int": 5
+          }
+        },
+        "x4": {
+          "count": 9,
+          "types": {
+            "int": 9
+          },
+          "values": {
+            "1": 9
+          }
+        },
+        "z": {
+          "count": 168,
+          "distinct_values": 160,
+          "types": {
+            "float": 162,
+            "int": 6
+          }
+        }
+      },
+      "json_type": "list",
+      "record_kind": "object",
+      "sample": {
+        "a": 995,
+        "c": "sports",
+        "n": "Institute Swimming Pool",
+        "s": "n",
+        "x": -353.4,
+        "z": 920.8
+      }
+    },
+    "points": {
+      "count": 0,
+      "empty": true,
+      "json_type": "list"
+    },
+    "rails": {
+      "array_lengths": {
+        "12": 1,
+        "24": 1,
+        "6": 1
+      },
+      "count": 3,
+      "empty": false,
+      "json_type": "list",
+      "record_kind": "array",
+      "sample": [
+        1159.5,
+        301.7,
+        1153.7,
+        294.1,
+        1150.6,
+        290.2
+      ]
+    },
+    "roads": {
+      "count": 1135,
+      "empty": false,
+      "fields": {
+        "b": {
+          "count": 42,
+          "types": {
+            "int": 42
+          },
+          "values": {
+            "1": 42
+          }
+        },
+        "lv": {
+          "count": 48,
+          "types": {
+            "float": 42,
+            "int": 6
+          },
+          "values": {
+            "1": 6,
+            "1.0": 32,
+            "2.0": 10
+          }
+        },
+        "n": {
+          "count": 83,
+          "distinct_values": 51,
+          "types": {
+            "str": 83
+          }
+        },
+        "p": {
+          "count": 1135,
+          "types": {
+            "list": 1135
+          }
+        },
+        "s": {
+          "count": 1135,
+          "types": {
+            "str": 1135
+          },
+          "values": {
+            "n": 1127,
+            "o": 8
+          }
+        },
+        "t": {
+          "count": 1135,
+          "types": {
+            "str": 1135
+          },
+          "values": {
+            "corridor": 30,
+            "cycleway": 61,
+            "footway": 172,
+            "living_street": 9,
+            "path": 13,
+            "residential": 672,
+            "runway": 1,
+            "secondary": 3,
+            "service": 111,
+            "steps": 25,
+            "taxiway": 1,
+            "tertiary": 5,
+            "track": 7,
+            "trunk": 3,
+            "trunk_link": 1,
+            "unclassified": 21
+          }
+        },
+        "w": {
+          "count": 3,
+          "types": {
+            "float": 3
+          },
+          "values": {
+            "4.9": 1,
+            "5.2": 1,
+            "5.4": 1
+          }
+        }
+      },
+      "json_type": "list",
+      "record_kind": "object",
+      "sample": {
+        "n": "09/27",
+        "p": [
+          262.9,
+          -741.6,
+          -147.5,
+          -758.2,
+          -220.1,
+          -761.2,
+          "...(10 items)"
+        ],
+        "s": "n",
+        "t": "runway"
+      }
+    },
+    "trees": {
+      "array_lengths": {
+        "2": 20
+      },
+      "count": 20,
+      "empty": false,
+      "json_type": "list",
+      "record_kind": "array",
+      "sample": [
+        -239.7,
+        280.3
+      ]
+    },
+    "util": {
+      "count": 64,
+      "empty": false,
+      "fields": {
+        "h": {
+          "count": 5,
+          "types": {
+            "str": 5
+          },
+          "values": {
+            "24/7": 3,
+            "Mo-Su 10:00-20:00; Fr off": 1,
+            "Mo-Su 10:00-20:00; Tu off": 1
+          }
+        },
+        "n": {
+          "count": 64,
+          "types": {
+            "str": 64
+          },
+          "values": {
+            "": 45,
+            "A-One Photocopy Center": 1,
+            "Fascia Salon": 1,
+            "Hall 10 Laundry Room": 1,
+            "Hall 11 Laundry Room": 1,
+            "Hall 5 Laundry Room": 1,
+            "ICICI Bank": 4,
+            "IITK Academic Area Corridors": 1,
+            "Ladina Unisex Salon": 1,
+            "Looks Men Hair Salon": 1,
+            "Mercury Dry Cleaning": 1,
+            "State Bank of India": 2,
+            "Sun Beam Dry Cleaners": 1,
+            "Tata 1MG Pharmacy": 1,
+            "Union Bank of India": 2
+          }
+        },
+        "t": {
+          "count": 64,
+          "types": {
+            "str": 64
+          },
+          "values": {
+            "atm": 9,
+            "barber": 4,
+            "bikepark": 8,
+            "bikeshop": 8,
+            "ev": 1,
+            "laundry": 5,
+            "pharmacy": 2,
+            "post": 1,
+            "print": 3,
+            "toilets": 16,
+            "water": 7
+          }
+        },
+        "x": {
+          "count": 64,
+          "distinct_values": 61,
+          "types": {
+            "float": 64
+          }
+        },
+        "z": {
+          "count": 64,
+          "distinct_values": 62,
+          "types": {
+            "float": 64
+          }
+        }
+      },
+      "json_type": "list",
+      "record_kind": "object",
+      "sample": {
+        "n": "Hall 10 Laundry Room",
+        "t": "laundry",
+        "x": -824.6,
+        "z": 783.6
+      }
+    },
+    "walks": {
+      "count": 0,
+      "empty": true,
+      "json_type": "list"
+    }
+  },
+  "links_facets": {
+    "by_s": {
+      "hall1": 19,
+      "hall10": 2,
+      "hall1m": 7,
+      "hall3": 10,
+      "hallB": 13
+    },
+    "fields": [
+      "ax",
+      "lv",
+      "q",
+      "s"
+    ]
+  },
+  "nonempty_keys": [
+    "buildings",
+    "roads",
+    "areas",
+    "rails",
+    "places",
+    "lamps",
+    "trees",
+    "dpts",
+    "dlines",
+    "lanes",
+    "info",
+    "util",
+    "links"
+  ],
+  "places_facets": {
+    "by_category_c": {
+      "academic": 29,
+      "civic": 32,
+      "food": 34,
+      "health": 2,
+      "hostel": 22,
+      "shop": 30,
+      "sports": 17,
+      "worship": 2
+    },
+    "named": 168,
+    "with_alt": 8,
+    "with_area_a": 168
+  },
+  "roads_facets": {
+    "b_values": {
+      "1": 42
+    },
+    "by_type": {
+      "corridor": 30,
+      "cycleway": 61,
+      "footway": 172,
+      "living_street": 9,
+      "path": 13,
+      "residential": 672,
+      "runway": 1,
+      "secondary": 3,
+      "service": 111,
+      "steps": 25,
+      "taxiway": 1,
+      "tertiary": 5,
+      "track": 7,
+      "trunk": 3,
+      "trunk_link": 1,
+      "unclassified": 21
+    },
+    "by_type_named": {
+      "corridor": 0,
+      "cycleway": 0,
+      "footway": 19,
+      "living_street": 0,
+      "path": 0,
+      "residential": 34,
+      "runway": 1,
+      "secondary": 0,
+      "service": 20,
+      "steps": 0,
+      "taxiway": 0,
+      "tertiary": 0,
+      "track": 0,
+      "trunk": 0,
+      "trunk_link": 0,
+      "unclassified": 9
+    },
+    "field_usage": {
+      "b": 42,
+      "lv": 48,
+      "n": 83,
+      "p": 1135,
+      "s": 1135,
+      "t": 1135,
+      "w": 3
+    },
+    "lv_and_b_both": 37,
+    "lv_values": {
+      "1": 6,
+      "1.0": 32,
+      "2.0": 10
+    },
+    "named": 83,
+    "points_per_road_max": 77,
+    "points_per_road_min": 2,
+    "roads_with_fewer_than_2_points": 0,
+    "s_values": {
+      "n": 1127,
+      "o": 8
+    },
+    "unnamed": 1052,
+    "w_distinct": 3
+  },
+  "top_level_keys": [
+    "buildings",
+    "roads",
+    "areas",
+    "rails",
+    "labels",
+    "points",
+    "places",
+    "lamps",
+    "trees",
+    "dpts",
+    "dlines",
+    "lanes",
+    "info",
+    "util",
+    "walks",
+    "links"
+  ],
+  "util_facets": {
+    "by_type_t": {
+      "atm": 9,
+      "barber": 4,
+      "bikepark": 8,
+      "bikeshop": 8,
+      "ev": 1,
+      "laundry": 5,
+      "pharmacy": 2,
+      "post": 1,
+      "print": 3,
+      "toilets": 16,
+      "water": 7
+    },
+    "named": 19
+  }
+}

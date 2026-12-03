@@ -1,0 +1,370 @@
+{
+  "constants_parsed_from_source": {
+    "CLOSED": {
+      "count": 7,
+      "polylines": [
+        [
+          -904.0,
+          435.0,
+          -908.0,
+          436.0,
+          -911.0,
+          442.0,
+          -910.0,
+          675.0,
+          -908.0,
+          1024.0
+        ],
+        [
+          -910.0,
+          675.0,
+          -744.0,
+          673.0
+        ],
+        [
+          68.1,
+          587.7,
+          -1.6,
+          586.2,
+          -170.4,
+          587.6,
+          -190.4,
+          587.8
+        ],
+        [
+          -1030.0,
+          186.0,
+          -1028.0,
+          248.0,
+          -998.0,
+          252.0,
+          -980.0,
+          252.0,
+          -850.0,
+          245.0
+        ],
+        [
+          -891.0,
+          252.0,
+          -855.0,
+          252.0,
+          -846.0,
+          251.0,
+          -839.0,
+          247.0,
+          -829.0,
+          237.0,
+          -822.0,
+          231.0,
+          -816.0,
+          230.0,
+          -786.0,
+          225.0,
+          -787.0,
+          199.0,
+          -786.0,
+          196.0,
+          -785.0,
+          194.0
+        ],
+        [
+          -574.0,
+          171.0,
+          -572.0,
+          264.0,
+          -574.0,
+          270.0,
+          -577.0,
+          275.0,
+          -582.0,
+          278.0,
+          -671.0,
+          327.0,
+          -706.0,
+          346.0,
+          -712.0,
+          355.0,
+          -714.0,
+          362.0,
+          -714.0,
+          372.0,
+          -714.0,
+          385.0
+        ],
+        [
+          -226.0,
+          -652.0,
+          -220.0,
+          -761.0
+        ]
+      ]
+    },
+    "GATES": {
+      "girls hall 6": [
+        {
+          "n": "AB Gate",
+          "x": -134.0,
+          "z": 869.0
+        },
+        {
+          "n": "CD Gate",
+          "x": -20.0,
+          "z": 972.0
+        }
+      ]
+    },
+    "NOENTRY": {
+      "count": 5,
+      "lines": [
+        [
+          -738.0,
+          600.0,
+          -738.0,
+          800.0
+        ],
+        [
+          -735.0,
+          815.0,
+          -735.0,
+          1015.0
+        ],
+        [
+          50.0,
+          790.0,
+          50.0,
+          960.0
+        ],
+        [
+          -391.0,
+          240.0,
+          -391.0,
+          300.0
+        ],
+        [
+          -566.0,
+          488.0,
+          -566.0,
+          625.0
+        ]
+      ]
+    },
+    "ROAD_has_corridor_key": false,
+    "ROAD_types": [
+      "crossing",
+      "cycleway",
+      "footway",
+      "living_street",
+      "path",
+      "pedestrian",
+      "primary",
+      "primary_link",
+      "residential",
+      "runway",
+      "secondary",
+      "secondary_link",
+      "service",
+      "steps",
+      "taxiway",
+      "tertiary",
+      "tertiary_link",
+      "track",
+      "trunk",
+      "trunk_link",
+      "unclassified"
+    ],
+    "access_walk_speed_mps": 1.3,
+    "closed_tolerance_m": 2.5,
+    "eligible_rule": "ROAD[t] or t=='corridor', excluding runway and taxiway",
+    "eligible_types_in_data": [
+      "corridor",
+      "cycleway",
+      "footway",
+      "living_street",
+      "path",
+      "residential",
+      "secondary",
+      "service",
+      "steps",
+      "tertiary",
+      "track",
+      "trunk",
+      "trunk_link",
+      "unclassified"
+    ],
+    "ineligible_types_in_data": [
+      "runway",
+      "taxiway"
+    ],
+    "node_key": "Math.round(x*10), Math.round(z*10) (half toward +infinity)",
+    "walk_speeds_mps": {
+      "corridor": 1.15,
+      "default": 1.3,
+      "steps": 0.55
+    }
+  },
+  "coordinate_scale": {
+    "axes": "x = east (metres), z = south (metres): z = -(lat-lat0)*110540",
+    "evidence_line": [
+      "ui/my-location.js",
+      4
+    ],
+    "formula": "x=(lon-80.2347)*cos(26.5134deg)*111320; z=-(lat-26.5134)*110540",
+    "needed_to_verify": "at least 3 real distances between identifiable campus points, with sources (data/validation/scale_anchors.json)",
+    "on_campus_box_half_extent_m": 1700,
+    "origin_lat_lon": [
+      26.5134,
+      80.2347
+    ],
+    "status": "unverified_reference_formula_only"
+  },
+  "line_references": {
+    "CLOSED": [
+      4,
+      12
+    ],
+    "GATES": 20,
+    "NAV_edges_main_component_only": 41,
+    "NOENTRY": [
+      13,
+      19
+    ],
+    "ROAD_table": [
+      "world/roads.js",
+      3
+    ],
+    "cleanName_definition": [
+      "world/buildings.js",
+      20
+    ],
+    "components_main_only": 37,
+    "cost_function": 46,
+    "crossesNoEntry": 24,
+    "eligible_road_filter": 32,
+    "gate_access_time": 186,
+    "gatesFor": 21,
+    "generic_names_table": 31,
+    "isClosed": 27,
+    "latlon_conversion": [
+      "ui/my-location.js",
+      4
+    ],
+    "navMode_default": 45,
+    "navRoute": 52,
+    "navRouteGated": 182,
+    "navRoute_access_time": 71,
+    "navRoute_dijkstra_binary_heap": 55,
+    "navRoute_polyline_connectors": 65,
+    "navRoute_same_edge_case": 65,
+    "navSnap": 47,
+    "navSnap_corridor_exclusion": 48,
+    "navSnap_noentry_connector_rejection": 50,
+    "nearPoly_2_5m": 25,
+    "node_key_and_position": 30,
+    "on_campus_box": [
+      "ui/my-location.js",
+      11
+    ],
+    "segX_strict_crossing": 22,
+    "segment_creation_and_skips": 35,
+    "speeds_SPD": 44
+  },
+  "routing_semantic_notes": [
+    "Node position = first coordinate that produced the key (directions.js nid).",
+    "Skip tests run in order: same node, closed, no-entry; prev is updated even when a segment is skipped.",
+    "isClosed/crossesNoEntry use the stored node positions, not the raw coordinates.",
+    "Nodes are created before skip tests, so skipped segments can leave isolated nodes.",
+    "Routable graph = all non-skipped segments; main component = largest by node count (first wins ties).",
+    "NAV.edges contains only main-component edges; navSnap ignores corridor edges and rejects connectors crossing no-entry lines.",
+    "Cost is time = d / speed(type); walk mode only is in scope (cycle speeds exist at SPD but are not used).",
+    "Parallel edges are kept (adj lists duplicates); self-loops cannot exist (prev!==k)."
+  ],
+  "runtime_modifications": {
+    "corridor_graph_note": "Hall 13/12 corridors in __h13cor are rendering geometry; they are NOT roads and NOT in NAV.",
+    "data_js_changes": [
+      {
+        "affects": "destinations only",
+        "change": "removes places Wazwan Foods, Chocolate Room",
+        "line": 4
+      },
+      {
+        "affects": "destinations only",
+        "change": "renames building Counselling Service to CMHW (+fn, alt)",
+        "line": 6
+      },
+      {
+        "affects": "destinations only",
+        "change": "renames info record to CMHW",
+        "line": 7
+      },
+      {
+        "affects": "destinations only",
+        "change": "adds Hall 13 buildings (10) from embedded layout",
+        "line": 11
+      },
+      {
+        "affects": "destinations only",
+        "change": "removes Hall 12 source buildings, re-adds mirrored Hall 12 layout",
+        "line": 20
+      },
+      {
+        "affects": "neither routing nor destinations",
+        "change": "builds window.__h13cor corridor list from H13D, data.walks, data.links; read only by landmarks/halls.js:29 for rendering",
+        "line": 13
+      },
+      {
+        "affects": "destinations (aliases) only",
+        "change": "adds alias names and styles to buildings from data/styles.json",
+        "line": 30
+      }
+    ],
+    "evidence": "No statement in js/ assigns to data.roads or to a road record; data.js touches places, buildings, info only; NAV reads data.roads at directions.js:32 once, at load time.",
+    "road_mutation_pattern_matches": [
+      {
+        "assessment": "pattern match only: receiver is not a road record (see text)",
+        "file": "js/world/data.js",
+        "line": 7,
+        "mentions_roads_array": false,
+        "text": "for(const r of data.info||[]) if(r.n==='Counselling Service') r.n='CMHW';"
+      }
+    ],
+    "roads_references_in_runtime_code": [
+      {
+        "file": "js/ui/directions.js",
+        "kind": "read",
+        "line": 32,
+        "text": "for(const r of data.roads){ if((!ROAD[r.t]&&r.t!=='corridor')||r.t==='runway'||r.t==='taxiway') continue;"
+      },
+      {
+        "file": "js/world/details.js",
+        "kind": "read",
+        "line": 39,
+        "text": "function wayAt(x,z){ let best=null,bd=1e9; for(const r of data.roads){ const p=r.p; for(let i=0;i+3<p.length;i"
+      },
+      {
+        "file": "js/world/details.js",
+        "kind": "read",
+        "line": 65,
+        "text": "for(const r of data.roads) if(r.lv && r.b) items.push({pts:toPts(r.p),y:Math.max(1,r.lv)*4.2});"
+      },
+      {
+        "file": "js/world/details.js",
+        "kind": "read",
+        "line": 77,
+        "text": "for(const r of data.roads){ if(!r.b || r.lv) continue; const sp=ROAD[r.t]; if(!sp) continue; const pts=toPts(r"
+      },
+      {
+        "file": "js/world/details.js",
+        "kind": "read",
+        "line": 84,
+        "text": "for(const r of data.roads){ if(r.t!=='steps') continue; const pts=toPts(r.p); const w=ROAD.steps[0];"
+      },
+      {
+        "file": "js/world/roads.js",
+        "kind": "read",
+        "line": 9,
+        "text": "for(const r of data.roads){"
+      }
+    ],
+    "routing_graph_equals_raw_campus_json_roads": true
+  }
+}

@@ -1,0 +1,122 @@
+{
+  "duplicate_names": {
+    "buildings": {
+      "technopark": 2
+    },
+    "info": {
+      "bikanervala": 2,
+      "domino's": 2,
+      "health centre": 2,
+      "icici bank": 4,
+      "iit kanpur": 4,
+      "iitk academic area corridors": 12,
+      "lecture hall 18": 2,
+      "lecture hall 19": 2,
+      "lecture hall 20": 2,
+      "lecture hall complex office staff": 2,
+      "national centre for flexible electronics": 3,
+      "orange line": 2,
+      "state bank of india": 2,
+      "subway": 2,
+      "union bank of india": 2
+    },
+    "lanes": {
+      "4th avenue": 4,
+      "6th avenue": 6,
+      "iit kanpur main road": 4
+    },
+    "place_and_building_share_name": {
+      "count": 12,
+      "names": [
+        "employees association",
+        "fire station",
+        "flight lab",
+        "girls hall 1",
+        "gupta shake and icecream shop",
+        "nescafé",
+        "old shopping complex",
+        "saumya sports",
+        "subway",
+        "tata 1mg pharmacy",
+        "visitor hostel",
+        "visitor's hostel 2 (international hostel)"
+      ]
+    },
+    "places": {
+      "domino's": 2,
+      "icici bank": 2,
+      "union bank of india": 2
+    }
+  },
+  "entrances": {
+    "dpts_entrance_like_by_type": {
+      "entrance": 143,
+      "entrance_main": 13,
+      "gate": 16,
+      "lift_gate": 3
+    },
+    "named_by_type": {
+      "entrance": 0,
+      "entrance_main": 0,
+      "gate": 5,
+      "lift_gate": 0
+    },
+    "note": "counts only; entrance-to-building matching is a later step",
+    "reference_GATES_buildings": [
+      "girls hall 6"
+    ],
+    "reference_GATES_entries": 2
+  },
+  "info_vs_destinations": {
+    "info_name_equals_a_destination_key": 223,
+    "info_total": 255,
+    "info_with_hours_website_or_operator": 73,
+    "info_without_name": 0,
+    "of_those_with_hours_website_or_operator": 63
+  },
+  "missing": {
+    "buildings": {
+      "count": 613,
+      "missing_name": 422,
+      "missing_or_degenerate_footprint": 0
+    },
+    "dpts": {
+      "count": 267,
+      "missing_name": 0,
+      "missing_xz": 0
+    },
+    "info": {
+      "count": 255,
+      "missing_name": 0,
+      "missing_xz": 0
+    },
+    "lanes": {
+      "count": 58,
+      "missing_name": 0,
+      "missing_xz": 0
+    },
+    "places": {
+      "count": 168,
+      "missing_name": 0,
+      "missing_xz": 0
+    },
+    "util": {
+      "count": 64,
+      "missing_name": 45,
+      "missing_xz": 0
+    }
+  },
+  "mojibake_strings": {},
+  "scale_plausibility": {
+    "anchors_available": false,
+    "longest_ok_segment_m": 540.283,
+    "median_ok_segment_m": 17.685,
+    "needed": ">=3 real distances with sources (data/validation/scale_anchors.json)",
+    "network_extent_x_m": 3394.2,
+    "network_extent_z_m": 3386.1,
+    "plausibility_statement": "segment lengths and extents are of walking-network magnitude under a metres interpretation; this does not verify the scale",
+    "runway_name": "09/27",
+    "runway_polyline_length_m": 882.256,
+    "status": "unverified_reference_formula_only"
+  }
+}

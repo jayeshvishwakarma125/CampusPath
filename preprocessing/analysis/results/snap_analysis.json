@@ -1,0 +1,286 @@
+{
+  "candidate_edges_main_non_corridor": 5324,
+  "candidate_edges_other_components_non_corridor": 194,
+  "main_routable_component_nodes": 4786,
+  "percentile_method": "nearest-rank",
+  "sets": {
+    "derived_direction_destinations (static emulation)": {
+      "above_30m": 134,
+      "above_60m": 42,
+      "above_75m": 20,
+      "closer_other_examples": [
+        {
+          "main_m": 37.72,
+          "name": "Hall 3 Block 4",
+          "other_m": 35.807
+        },
+        {
+          "main_m": 71.517,
+          "name": "Outreach Auditorium",
+          "other_m": 21.833
+        },
+        {
+          "main_m": 33.801,
+          "name": "Park 67",
+          "other_m": 15.07
+        },
+        {
+          "main_m": 15.408,
+          "name": "Saumya Sports",
+          "other_m": 12.312
+        },
+        {
+          "main_m": 54.113,
+          "name": "Students' Placement Office",
+          "other_m": 21.757
+        },
+        {
+          "main_m": 16.766,
+          "name": "Tennis Court C1",
+          "other_m": 13.761
+        },
+        {
+          "main_m": 33.667,
+          "name": "Tennis Court C2",
+          "other_m": 32.161
+        }
+      ],
+      "closer_segment_in_non_main_routable_component": 7,
+      "count": 367,
+      "max_m": 215.77,
+      "median_m": 21.833,
+      "names_above_75m": [
+        {
+          "distance_m": 215.77,
+          "name": "Mango Orchard"
+        },
+        {
+          "distance_m": 109.91,
+          "name": "ACES ground"
+        },
+        {
+          "distance_m": 100.42,
+          "name": "Hall 9 Block B"
+        },
+        {
+          "distance_m": 99.343,
+          "name": "Hall 1"
+        },
+        {
+          "distance_m": 98.803,
+          "name": "Campus School"
+        },
+        {
+          "distance_m": 91.537,
+          "name": "Hall 9 Block D"
+        },
+        {
+          "distance_m": 91.12,
+          "name": "Hall 2 Block A"
+        },
+        {
+          "distance_m": 88.932,
+          "name": "Hall 4"
+        },
+        {
+          "distance_m": 87.947,
+          "name": "Hall 7 Mess"
+        },
+        {
+          "distance_m": 86.912,
+          "name": "Hall 3 Mess"
+        },
+        {
+          "distance_m": 86.19,
+          "name": "Hall 9 Block F"
+        },
+        {
+          "distance_m": 85.557,
+          "name": "Hall 2 Canteen"
+        },
+        {
+          "distance_m": 84.577,
+          "name": "Hall 2 Mess"
+        },
+        {
+          "distance_m": 78.698,
+          "name": "Hall 3"
+        },
+        {
+          "distance_m": 78.392,
+          "name": "Hall 2"
+        },
+        {
+          "distance_m": 78.0,
+          "name": "Hall 9 Mess"
+        },
+        {
+          "distance_m": 77.815,
+          "name": "Institute Sports Stadium"
+        },
+        {
+          "distance_m": 77.815,
+          "name": "PE Ground"
+        },
+        {
+          "distance_m": 76.551,
+          "name": "Hall 5 Mess"
+        },
+        {
+          "distance_m": 76.393,
+          "name": "Hall 5 Block H"
+        }
+      ],
+      "no_snap_candidate": 0,
+      "p90_m": 63.842,
+      "p99_m": 99.343
+    },
+    "named_buildings_centroid (runtime-effective)": {
+      "above_30m": 86,
+      "above_60m": 27,
+      "above_75m": 10,
+      "closer_other_examples": [
+        {
+          "main_m": 37.72,
+          "name": "Hall 3 Block 4",
+          "other_m": 35.807
+        },
+        {
+          "main_m": 71.517,
+          "name": "Outreach Auditorium",
+          "other_m": 21.833
+        },
+        {
+          "main_m": 15.408,
+          "name": "Saumya Sports",
+          "other_m": 12.312
+        }
+      ],
+      "closer_segment_in_non_main_routable_component": 3,
+      "count": 199,
+      "max_m": 100.42,
+      "median_m": 24.906,
+      "names_above_75m": [
+        {
+          "distance_m": 100.42,
+          "name": "Hall 9 Block B"
+        },
+        {
+          "distance_m": 91.537,
+          "name": "Hall 9 Block D"
+        },
+        {
+          "distance_m": 91.12,
+          "name": "Hall 2 Block A"
+        },
+        {
+          "distance_m": 87.947,
+          "name": "Hall 7 Mess"
+        },
+        {
+          "distance_m": 86.912,
+          "name": "Hall 3 Mess"
+        },
+        {
+          "distance_m": 86.19,
+          "name": "Hall 9 Block F"
+        },
+        {
+          "distance_m": 84.577,
+          "name": "Hall 2 Mess"
+        },
+        {
+          "distance_m": 78.0,
+          "name": "Hall 9 Mess"
+        },
+        {
+          "distance_m": 76.551,
+          "name": "Hall 5 Mess"
+        },
+        {
+          "distance_m": 76.393,
+          "name": "Hall 5 Block H"
+        }
+      ],
+      "no_snap_candidate": 0,
+      "p90_m": 65.909,
+      "p99_m": 91.537
+    },
+    "places_anchor (runtime-filtered, 166)": {
+      "above_30m": 47,
+      "above_60m": 15,
+      "above_75m": 10,
+      "closer_other_examples": [
+        {
+          "main_m": 49.829,
+          "name": "Girls Hall 1",
+          "other_m": 43.517
+        },
+        {
+          "main_m": 33.801,
+          "name": "Park 67",
+          "other_m": 15.07
+        },
+        {
+          "main_m": 15.408,
+          "name": "Saumya Sports",
+          "other_m": 12.312
+        },
+        {
+          "main_m": 54.113,
+          "name": "Students' Placement Office",
+          "other_m": 21.757
+        }
+      ],
+      "closer_segment_in_non_main_routable_component": 4,
+      "count": 166,
+      "max_m": 215.77,
+      "median_m": 17.236,
+      "names_above_75m": [
+        {
+          "distance_m": 215.77,
+          "name": "Mango Orchard"
+        },
+        {
+          "distance_m": 109.91,
+          "name": "ACES ground"
+        },
+        {
+          "distance_m": 99.343,
+          "name": "Hall 1"
+        },
+        {
+          "distance_m": 98.803,
+          "name": "Campus School"
+        },
+        {
+          "distance_m": 88.932,
+          "name": "Hall 4"
+        },
+        {
+          "distance_m": 85.557,
+          "name": "Hall 2 Canteen"
+        },
+        {
+          "distance_m": 78.698,
+          "name": "Hall 3"
+        },
+        {
+          "distance_m": 78.392,
+          "name": "Hall 2"
+        },
+        {
+          "distance_m": 77.815,
+          "name": "Institute Sports Stadium"
+        },
+        {
+          "distance_m": 77.815,
+          "name": "PE Ground"
+        }
+      ],
+      "no_snap_candidate": 0,
+      "p90_m": 54.113,
+      "p99_m": 109.91
+    }
+  }
+}

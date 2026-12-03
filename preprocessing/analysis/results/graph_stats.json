@@ -1,0 +1,1925 @@
+{
+  "blocked_rules": {
+    "closed": [
+      {
+        "length_m": 592.346,
+        "road_names": {
+          "<unnamed>": 4
+        },
+        "road_types": {
+          "service": 4
+        },
+        "rule": "closed_0",
+        "segments": 4
+      },
+      {
+        "length_m": 165.615,
+        "road_names": {
+          "<unnamed>": 1
+        },
+        "road_types": {
+          "service": 1
+        },
+        "rule": "closed_1",
+        "segments": 1
+      },
+      {
+        "length_m": 258.523,
+        "road_names": {
+          "<unnamed>": 3
+        },
+        "road_types": {
+          "residential": 3
+        },
+        "rule": "closed_2",
+        "segments": 3
+      },
+      {
+        "length_m": 240.177,
+        "road_names": {
+          "<unnamed>": 4
+        },
+        "road_types": {
+          "service": 4
+        },
+        "rule": "closed_3",
+        "segments": 4
+      },
+      {
+        "length_m": 144.392,
+        "road_names": {
+          "Hall 12 back connector": 3,
+          "Hall 13 back connector": 7
+        },
+        "road_types": {
+          "residential": 7,
+          "service": 3
+        },
+        "rule": "closed_4",
+        "segments": 10
+      },
+      {
+        "length_m": 292.916,
+        "road_names": {
+          "Hall 5 Back Connector Road": 10
+        },
+        "road_types": {
+          "residential": 10
+        },
+        "rule": "closed_5",
+        "segments": 10
+      },
+      {
+        "length_m": 0.0,
+        "road_names": {},
+        "road_types": {},
+        "rule": "closed_6",
+        "segments": 0
+      }
+    ],
+    "closed_rules_matching_nothing": [
+      "closed_6"
+    ],
+    "closed_segments_that_also_cross_a_no_entry_line": 0,
+    "no_entry": [
+      {
+        "length_m": 0.0,
+        "road_names": {},
+        "road_types": {},
+        "rule": "noentry_0",
+        "segments": 0
+      },
+      {
+        "length_m": 12.8,
+        "road_names": {
+          "<unnamed>": 1
+        },
+        "road_types": {
+          "footway": 1
+        },
+        "rule": "noentry_1",
+        "segments": 1
+      },
+      {
+        "length_m": 0.0,
+        "road_names": {},
+        "road_types": {},
+        "rule": "noentry_2",
+        "segments": 0
+      },
+      {
+        "length_m": 17.9,
+        "road_names": {
+          "<unnamed>": 1
+        },
+        "road_types": {
+          "cycleway": 1
+        },
+        "rule": "noentry_3",
+        "segments": 1
+      },
+      {
+        "length_m": 0.0,
+        "road_names": {},
+        "road_types": {},
+        "rule": "noentry_4",
+        "segments": 0
+      }
+    ],
+    "noentry_rules_matching_nothing": [
+      "noentry_0",
+      "noentry_2",
+      "noentry_4"
+    ]
+  },
+  "bounding_box_m": [
+    -1698.5,
+    -1686.7,
+    1695.7,
+    1699.4
+  ],
+  "component_crosscheck": {
+    "routable_bfs_equals_union_find": true,
+    "structural_bfs_equals_union_find": true
+  },
+  "default_block_effect": {
+    "blocked_segments_joining_distinct_routable_components": 32,
+    "blocked_segments_not_joining": 2,
+    "blocked_segments_total": 34,
+    "joining_segment_detail": [
+      {
+        "edge_id": "e_12_0",
+        "from_rc": "rc0",
+        "length_m": 69.716,
+        "road_name": null,
+        "road_type": "residential",
+        "status": "closed",
+        "to_rc": "rc5"
+      },
+      {
+        "edge_id": "e_12_1",
+        "from_rc": "rc5",
+        "length_m": 168.806,
+        "road_name": null,
+        "road_type": "residential",
+        "status": "closed",
+        "to_rc": "rc16"
+      },
+      {
+        "edge_id": "e_12_2",
+        "from_rc": "rc16",
+        "length_m": 20.001,
+        "road_name": null,
+        "road_type": "residential",
+        "status": "closed",
+        "to_rc": "rc0"
+      },
+      {
+        "edge_id": "e_29_2",
+        "from_rc": "rc0",
+        "length_m": 4.123,
+        "road_name": null,
+        "road_type": "service",
+        "status": "closed",
+        "to_rc": "rc49"
+      },
+      {
+        "edge_id": "e_29_3",
+        "from_rc": "rc49",
+        "length_m": 6.218,
+        "road_name": null,
+        "road_type": "service",
+        "status": "closed",
+        "to_rc": "rc51"
+      },
+      {
+        "edge_id": "e_29_4",
+        "from_rc": "rc51",
+        "length_m": 233.002,
+        "road_name": null,
+        "road_type": "service",
+        "status": "closed",
+        "to_rc": "rc50"
+      },
+      {
+        "edge_id": "e_29_5",
+        "from_rc": "rc50",
+        "length_m": 349.003,
+        "road_name": null,
+        "road_type": "service",
+        "status": "closed",
+        "to_rc": "rc0"
+      },
+      {
+        "edge_id": "e_42_0",
+        "from_rc": "rc0",
+        "length_m": 92.309,
+        "road_name": "Hall 5 Back Connector Road",
+        "road_type": "residential",
+        "status": "closed",
+        "to_rc": "rc31"
+      },
+      {
+        "edge_id": "e_42_1",
+        "from_rc": "rc31",
+        "length_m": 6.629,
+        "road_name": "Hall 5 Back Connector Road",
+        "road_type": "residential",
+        "status": "closed",
+        "to_rc": "rc32"
+      },
+      {
+        "edge_id": "e_42_2",
+        "from_rc": "rc32",
+        "length_m": 5.968,
+        "road_name": "Hall 5 Back Connector Road",
+        "road_type": "residential",
+        "status": "closed",
+        "to_rc": "rc33"
+      },
+      {
+        "edge_id": "e_42_3",
+        "from_rc": "rc33",
+        "length_m": 5.682,
+        "road_name": "Hall 5 Back Connector Road",
+        "road_type": "residential",
+        "status": "closed",
+        "to_rc": "rc34"
+      },
+      {
+        "edge_id": "e_42_4",
+        "from_rc": "rc34",
+        "length_m": 102.132,
+        "road_name": "Hall 5 Back Connector Road",
+        "road_type": "residential",
+        "status": "closed",
+        "to_rc": "rc35"
+      },
+      {
+        "edge_id": "e_42_5",
+        "from_rc": "rc35",
+        "length_m": 39.697,
+        "road_name": "Hall 5 Back Connector Road",
+        "road_type": "residential",
+        "status": "closed",
+        "to_rc": "rc36"
+      },
+      {
+        "edge_id": "e_42_6",
+        "from_rc": "rc36",
+        "length_m": 9.932,
+        "road_name": "Hall 5 Back Connector Road",
+        "road_type": "residential",
+        "status": "closed",
+        "to_rc": "rc37"
+      },
+      {
+        "edge_id": "e_42_7",
+        "from_rc": "rc37",
+        "length_m": 8.065,
+        "road_name": "Hall 5 Back Connector Road",
+        "road_type": "residential",
+        "status": "closed",
+        "to_rc": "rc38"
+      },
+      {
+        "edge_id": "e_42_8",
+        "from_rc": "rc38",
+        "length_m": 9.6,
+        "road_name": "Hall 5 Back Connector Road",
+        "road_type": "residential",
+        "status": "closed",
+        "to_rc": "rc39"
+      },
+      {
+        "edge_id": "e_42_9",
+        "from_rc": "rc39",
+        "length_m": 12.902,
+        "road_name": "Hall 5 Back Connector Road",
+        "road_type": "residential",
+        "status": "closed",
+        "to_rc": "rc40"
+      },
+      {
+        "edge_id": "e_85_0",
+        "from_rc": "rc50",
+        "length_m": 165.615,
+        "road_name": null,
+        "road_type": "service",
+        "status": "closed",
+        "to_rc": "rc0"
+      },
+      {
+        "edge_id": "e_139_3",
+        "from_rc": "rc0",
+        "length_m": 26.009,
+        "road_name": "Hall 12 back connector",
+        "road_type": "service",
+        "status": "closed",
+        "to_rc": "rc42"
+      },
+      {
+        "edge_id": "e_139_4",
+        "from_rc": "rc42",
+        "length_m": 3.373,
+        "road_name": "Hall 12 back connector",
+        "road_type": "service",
+        "status": "closed",
+        "to_rc": "rc41"
+      },
+      {
+        "edge_id": "e_139_5",
+        "from_rc": "rc41",
+        "length_m": 2.202,
+        "road_name": "Hall 12 back connector",
+        "road_type": "service",
+        "status": "closed",
+        "to_rc": "rc0"
+      },
+      {
+        "edge_id": "e_140_0",
+        "from_rc": "rc0",
+        "length_m": 30.42,
+        "road_name": "Hall 13 back connector",
+        "road_type": "residential",
+        "status": "closed",
+        "to_rc": "rc43"
+      },
+      {
+        "edge_id": "e_140_1",
+        "from_rc": "rc43",
+        "length_m": 6.282,
+        "road_name": "Hall 13 back connector",
+        "road_type": "residential",
+        "status": "closed",
+        "to_rc": "rc44"
+      },
+      {
+        "edge_id": "e_140_2",
+        "from_rc": "rc44",
+        "length_m": 8.528,
+        "road_name": "Hall 13 back connector",
+        "road_type": "residential",
+        "status": "closed",
+        "to_rc": "rc45"
+      },
+      {
+        "edge_id": "e_140_3",
+        "from_rc": "rc45",
+        "length_m": 14.78,
+        "road_name": "Hall 13 back connector",
+        "road_type": "residential",
+        "status": "closed",
+        "to_rc": "rc46"
+      },
+      {
+        "edge_id": "e_140_4",
+        "from_rc": "rc46",
+        "length_m": 7.741,
+        "road_name": "Hall 13 back connector",
+        "road_type": "residential",
+        "status": "closed",
+        "to_rc": "rc47"
+      },
+      {
+        "edge_id": "e_140_5",
+        "from_rc": "rc47",
+        "length_m": 8.956,
+        "road_name": "Hall 13 back connector",
+        "road_type": "residential",
+        "status": "closed",
+        "to_rc": "rc48"
+      },
+      {
+        "edge_id": "e_140_6",
+        "from_rc": "rc48",
+        "length_m": 36.1,
+        "road_name": "Hall 13 back connector",
+        "road_type": "residential",
+        "status": "closed",
+        "to_rc": "rc0"
+      },
+      {
+        "edge_id": "e_807_3",
+        "from_rc": "rc0",
+        "length_m": 130.352,
+        "road_name": null,
+        "road_type": "service",
+        "status": "closed",
+        "to_rc": "rc52"
+      },
+      {
+        "edge_id": "e_807_4",
+        "from_rc": "rc52",
+        "length_m": 17.329,
+        "road_name": null,
+        "road_type": "service",
+        "status": "closed",
+        "to_rc": "rc53"
+      },
+      {
+        "edge_id": "e_807_5",
+        "from_rc": "rc53",
+        "length_m": 31.172,
+        "road_name": null,
+        "road_type": "service",
+        "status": "closed",
+        "to_rc": "rc30"
+      },
+      {
+        "edge_id": "e_807_6",
+        "from_rc": "rc30",
+        "length_m": 61.324,
+        "road_name": null,
+        "road_type": "service",
+        "status": "closed",
+        "to_rc": "rc0"
+      }
+    ],
+    "length_removed_from_main_by_blocked_segments_m": 1724.669,
+    "main_routable_nodes": 4786,
+    "main_routable_subset_of_main_structural": true,
+    "main_routable_total_length_m": 154214.67,
+    "main_structural_nodes": 4820,
+    "main_structural_total_length_m": 156156.652,
+    "ok_length_stranded_in_sc0_but_outside_rc0_m": 217.314,
+    "routable_component_count": 54,
+    "structural_component_count": 28,
+    "structural_main_minus_routable_main_total_length_m": 1941.982
+  },
+  "degree_distribution": {
+    "routable": {
+      "0": 24,
+      "1": 540,
+      "2": 3052,
+      "3": 1235,
+      "4": 192,
+      "5": 1,
+      "6": 3
+    },
+    "structural": {
+      "1": 533,
+      "2": 3070,
+      "3": 1248,
+      "4": 192,
+      "5": 1,
+      "6": 3
+    }
+  },
+  "key_rounding_crosscheck": {
+    "coordinates_checked": 13490,
+    "examples": [],
+    "js_round_vs_exact_decimal_disagreements": 0,
+    "js_round_vs_floor_plus_half_disagreements": 0
+  },
+  "length_m": {
+    "ok_longest": 540.283,
+    "ok_mean": 28.834,
+    "ok_median": 17.685,
+    "ok_shortest_nonzero": 0.2,
+    "ok_total": 160604.749,
+    "structural_total": 162329.418
+  },
+  "levels_lv_b": {
+    "length_m": 1452.672,
+    "nodes_on_such_roads": 140,
+    "nodes_shared_with_unflagged_roads": 32,
+    "note": "the reference routing ignores lv and b; node keys use x,z only",
+    "road_types": {
+      "footway": 123,
+      "residential": 1,
+      "secondary": 1,
+      "steps": 2,
+      "tertiary": 1,
+      "unclassified": 2
+    },
+    "routable_segments_from_roads_with_lv_or_b": 130
+  },
+  "near_miss_pairs_under_1_5m": {
+    "all_pairs": 77,
+    "different_routable_components": 3,
+    "different_structural_components": 3,
+    "pairs_different_routable": [
+      {
+        "distance_m": 1.208,
+        "node_a": "n_-244_2631",
+        "node_b": "n_-255_2626",
+        "rc_a": "rc19",
+        "rc_b": "rc0",
+        "sc_a": "sc17",
+        "sc_b": "sc0"
+      },
+      {
+        "distance_m": 1.414,
+        "node_a": "n_-2219_2721",
+        "node_b": "n_-2221_2707",
+        "rc_a": "rc0",
+        "rc_b": "rc22",
+        "sc_a": "sc0",
+        "sc_b": "sc20"
+      },
+      {
+        "distance_m": 1.487,
+        "node_a": "n_-2102_2702",
+        "node_b": "n_-2116_2707",
+        "rc_a": "rc0",
+        "rc_b": "rc22",
+        "sc_a": "sc0",
+        "sc_b": "sc20"
+      }
+    ]
+  },
+  "nodes": {
+    "count": 5047,
+    "deg0_routable_incident_statuses": {
+      "closed": 24
+    },
+    "deg0_routable_only_incident_to_blocked_segments": 24,
+    "isolated_routable_deg0": 24,
+    "isolated_structural_deg0": 0
+  },
+  "note": "Python re-implementation of reference NAV rules; confirm against JS oracle later.",
+  "parallel_pairs": {
+    "routable": {
+      "extra_segments": 31,
+      "max_multiplicity": 2,
+      "node_pairs_with_multiple_segments": 31
+    },
+    "routable_detail": [
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-10388_8752",
+          "n_-10303_8857"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-10511_8668",
+          "n_-10388_8752"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-10836_8524",
+          "n_-10511_8668"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-11262_8321",
+          "n_-10836_8524"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-11410_8296",
+          "n_-11262_8321"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-11548_8296",
+          "n_-11410_8296"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-11897_8325",
+          "n_-11548_8296"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-12003_8304",
+          "n_-11897_8325"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-12101_8230",
+          "n_-12003_8304"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-12736_7810",
+          "n_-12101_8230"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-13370_7439",
+          "n_-12736_7810"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-13487_7362",
+          "n_-13370_7439"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-13555_1016",
+          "n_-11989_2081"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-13749_1291",
+          "n_-13786_1365"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-13786_1365",
+          "n_-13860_1541"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-13860_1541",
+          "n_-13900_1610"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-13900_1610",
+          "n_-13936_1659"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-13936_1659",
+          "n_-13996_1725"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-13996_1725",
+          "n_-14089_1774"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-14089_1774",
+          "n_-14304_1849"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-14304_1849",
+          "n_-14480_1924"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-14480_1924",
+          "n_-14641_2012"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-14641_2012",
+          "n_-14831_2129"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-2314_2876",
+          "n_-2294_2870"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-2314_2876",
+          "n_-2336_2881"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-2447_2840",
+          "n_-2428_2853"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-2447_2840",
+          "n_-2464_2825"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-2498_2697",
+          "n_-2500_2721"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-2500_2721",
+          "n_-2499_2746"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_-9295_10253",
+          "n_-10303_8857"
+        ]
+      },
+      {
+        "multiplicity": 2,
+        "nodes": [
+          "n_1343_99",
+          "n_1634_97"
+        ]
+      }
+    ],
+    "structural": {
+      "extra_segments": 31,
+      "max_multiplicity": 2,
+      "node_pairs_with_multiple_segments": 31
+    }
+  },
+  "roads": {
+    "eligible": 1133,
+    "eligible_with_fewer_than_2_points": 0,
+    "ineligible_skipped": 2,
+    "total": 1135
+  },
+  "routable_components": {
+    "count": 54,
+    "rows": [
+      {
+        "bbox": [
+          -1698.5,
+          -1686.7,
+          1695.7,
+          1699.4
+        ],
+        "edge_count": 5347,
+        "id": "rc0",
+        "is_main": true,
+        "node_count": 4786,
+        "total_length_m": 154214.67
+      },
+      {
+        "bbox": [
+          274.6,
+          309.1,
+          461.3,
+          377.8
+        ],
+        "edge_count": 61,
+        "id": "rc1",
+        "is_main": false,
+        "node_count": 59,
+        "total_length_m": 594.584
+      },
+      {
+        "bbox": [
+          -1548.1,
+          1219.5,
+          -918.2,
+          1694.5
+        ],
+        "edge_count": 49,
+        "id": "rc2",
+        "is_main": false,
+        "node_count": 48,
+        "total_length_m": 2541.073
+      },
+      {
+        "bbox": [
+          -334.4,
+          -1665.5,
+          58.4,
+          -1119.5
+        ],
+        "edge_count": 27,
+        "id": "rc3",
+        "is_main": false,
+        "node_count": 25,
+        "total_length_m": 2037.994
+      },
+      {
+        "bbox": [
+          -390.2,
+          275.7,
+          -276.9,
+          317.7
+        ],
+        "edge_count": 8,
+        "id": "rc4",
+        "is_main": false,
+        "node_count": 9,
+        "total_length_m": 155.953
+      },
+      {
+        "bbox": [
+          -3.2,
+          478.0,
+          14.2,
+          586.2
+        ],
+        "edge_count": 5,
+        "id": "rc5",
+        "is_main": false,
+        "node_count": 6,
+        "total_length_m": 115.915
+      },
+      {
+        "bbox": [
+          -246.0,
+          259.1,
+          -242.6,
+          262.2
+        ],
+        "edge_count": 6,
+        "id": "rc6",
+        "is_main": false,
+        "node_count": 6,
+        "total_length_m": 13.764
+      },
+      {
+        "bbox": [
+          -389.2,
+          592.3,
+          -383.4,
+          697.3
+        ],
+        "edge_count": 5,
+        "id": "rc7",
+        "is_main": false,
+        "node_count": 6,
+        "total_length_m": 109.998
+      },
+      {
+        "bbox": [
+          -399.8,
+          785.0,
+          -394.1,
+          888.2
+        ],
+        "edge_count": 5,
+        "id": "rc8",
+        "is_main": false,
+        "node_count": 6,
+        "total_length_m": 108.1
+      },
+      {
+        "bbox": [
+          -401.5,
+          558.3,
+          -395.8,
+          665.2
+        ],
+        "edge_count": 5,
+        "id": "rc9",
+        "is_main": false,
+        "node_count": 6,
+        "total_length_m": 111.737
+      },
+      {
+        "bbox": [
+          -402.0,
+          463.5,
+          -396.3,
+          553.8
+        ],
+        "edge_count": 5,
+        "id": "rc10",
+        "is_main": false,
+        "node_count": 6,
+        "total_length_m": 95.179
+      },
+      {
+        "bbox": [
+          -403.7,
+          388.1,
+          -398.0,
+          457.2
+        ],
+        "edge_count": 5,
+        "id": "rc11",
+        "is_main": false,
+        "node_count": 6,
+        "total_length_m": 73.924
+      },
+      {
+        "bbox": [
+          -233.6,
+          284.7,
+          -229.4,
+          288.1
+        ],
+        "edge_count": 6,
+        "id": "rc12",
+        "is_main": false,
+        "node_count": 5,
+        "total_length_m": 14.494
+      },
+      {
+        "bbox": [
+          -276.0,
+          -898.8,
+          -230.2,
+          -863.0
+        ],
+        "edge_count": 4,
+        "id": "rc13",
+        "is_main": false,
+        "node_count": 5,
+        "total_length_m": 99.53
+      },
+      {
+        "bbox": [
+          -246.4,
+          282.2,
+          -242.8,
+          285.3
+        ],
+        "edge_count": 6,
+        "id": "rc14",
+        "is_main": false,
+        "node_count": 5,
+        "total_length_m": 14.16
+      },
+      {
+        "bbox": [
+          -250.0,
+          269.7,
+          -247.6,
+          274.6
+        ],
+        "edge_count": 6,
+        "id": "rc15",
+        "is_main": false,
+        "node_count": 5,
+        "total_length_m": 14.521
+      },
+      {
+        "bbox": [
+          -170.4,
+          587.6,
+          -111.0,
+          656.3
+        ],
+        "edge_count": 3,
+        "id": "rc16",
+        "is_main": false,
+        "node_count": 4,
+        "total_length_m": 101.399
+      },
+      {
+        "bbox": [
+          -223.3,
+          263.4,
+          -221.3,
+          266.4
+        ],
+        "edge_count": 2,
+        "id": "rc17",
+        "is_main": false,
+        "node_count": 3,
+        "total_length_m": 4.29
+      },
+      {
+        "bbox": [
+          -223.2,
+          277.9,
+          -221.5,
+          281.4
+        ],
+        "edge_count": 2,
+        "id": "rc18",
+        "is_main": false,
+        "node_count": 3,
+        "total_length_m": 4.34
+      },
+      {
+        "bbox": [
+          -25.9,
+          263.1,
+          -23.2,
+          292.5
+        ],
+        "edge_count": 2,
+        "id": "rc19",
+        "is_main": false,
+        "node_count": 3,
+        "total_length_m": 31.441
+      },
+      {
+        "bbox": [
+          -265.2,
+          -895.8,
+          -252.5,
+          -888.8
+        ],
+        "edge_count": 2,
+        "id": "rc20",
+        "is_main": false,
+        "node_count": 3,
+        "total_length_m": 19.6
+      },
+      {
+        "bbox": [
+          -0.1,
+          -89.3,
+          0.4,
+          -86.6
+        ],
+        "edge_count": 1,
+        "id": "rc21",
+        "is_main": false,
+        "node_count": 2,
+        "total_length_m": 2.746
+      },
+      {
+        "bbox": [
+          -222.1,
+          270.7,
+          -211.6,
+          270.7
+        ],
+        "edge_count": 1,
+        "id": "rc22",
+        "is_main": false,
+        "node_count": 2,
+        "total_length_m": 10.5
+      },
+      {
+        "bbox": [
+          105.6,
+          944.2,
+          107.6,
+          944.3
+        ],
+        "edge_count": 1,
+        "id": "rc23",
+        "is_main": false,
+        "node_count": 2,
+        "total_length_m": 2.002
+      },
+      {
+        "bbox": [
+          106.3,
+          1037.7,
+          108.3,
+          1037.7
+        ],
+        "edge_count": 1,
+        "id": "rc24",
+        "is_main": false,
+        "node_count": 2,
+        "total_length_m": 2.0
+      },
+      {
+        "bbox": [
+          107.1,
+          990.8,
+          109.0,
+          990.8
+        ],
+        "edge_count": 1,
+        "id": "rc25",
+        "is_main": false,
+        "node_count": 2,
+        "total_length_m": 1.9
+      },
+      {
+        "bbox": [
+          1181.2,
+          1477.0,
+          1206.8,
+          1576.7
+        ],
+        "edge_count": 1,
+        "id": "rc26",
+        "is_main": false,
+        "node_count": 2,
+        "total_length_m": 102.934
+      },
+      {
+        "bbox": [
+          144.7,
+          987.3,
+          146.7,
+          987.3
+        ],
+        "edge_count": 1,
+        "id": "rc27",
+        "is_main": false,
+        "node_count": 2,
+        "total_length_m": 2.0
+      },
+      {
+        "bbox": [
+          144.9,
+          945.6,
+          146.9,
+          945.6
+        ],
+        "edge_count": 1,
+        "id": "rc28",
+        "is_main": false,
+        "node_count": 2,
+        "total_length_m": 2.0
+      },
+      {
+        "bbox": [
+          196.8,
+          943.9,
+          198.8,
+          943.9
+        ],
+        "edge_count": 1,
+        "id": "rc29",
+        "is_main": false,
+        "node_count": 2,
+        "total_length_m": 2.0
+      },
+      {
+        "bbox": [
+          -1028.3,
+          247.7,
+          -1028.3,
+          247.7
+        ],
+        "edge_count": 0,
+        "id": "rc30",
+        "is_main": false,
+        "node_count": 1,
+        "total_length_m": 0.0
+      },
+      {
+        "bbox": [
+          -572.5,
+          263.6,
+          -572.5,
+          263.6
+        ],
+        "edge_count": 0,
+        "id": "rc31",
+        "is_main": false,
+        "node_count": 1,
+        "total_length_m": 0.0
+      },
+      {
+        "bbox": [
+          -573.8,
+          270.1,
+          -573.8,
+          270.1
+        ],
+        "edge_count": 0,
+        "id": "rc32",
+        "is_main": false,
+        "node_count": 1,
+        "total_length_m": 0.0
+      },
+      {
+        "bbox": [
+          -576.9,
+          275.2,
+          -576.9,
+          275.2
+        ],
+        "edge_count": 0,
+        "id": "rc33",
+        "is_main": false,
+        "node_count": 1,
+        "total_length_m": 0.0
+      },
+      {
+        "bbox": [
+          -581.9,
+          277.9,
+          -581.9,
+          277.9
+        ],
+        "edge_count": 0,
+        "id": "rc34",
+        "is_main": false,
+        "node_count": 1,
+        "total_length_m": 0.0
+      },
+      {
+        "bbox": [
+          -671.4,
+          327.1,
+          -671.4,
+          327.1
+        ],
+        "edge_count": 0,
+        "id": "rc35",
+        "is_main": false,
+        "node_count": 1,
+        "total_length_m": 0.0
+      },
+      {
+        "bbox": [
+          -706.2,
+          346.2,
+          -706.2,
+          346.2
+        ],
+        "edge_count": 0,
+        "id": "rc36",
+        "is_main": false,
+        "node_count": 1,
+        "total_length_m": 0.0
+      },
+      {
+        "bbox": [
+          -711.5,
+          354.6,
+          -711.5,
+          354.6
+        ],
+        "edge_count": 0,
+        "id": "rc37",
+        "is_main": false,
+        "node_count": 1,
+        "total_length_m": 0.0
+      },
+      {
+        "bbox": [
+          -714.2,
+          362.2,
+          -714.2,
+          362.2
+        ],
+        "edge_count": 0,
+        "id": "rc38",
+        "is_main": false,
+        "node_count": 1,
+        "total_length_m": 0.0
+      },
+      {
+        "bbox": [
+          -714.2,
+          371.8,
+          -714.2,
+          371.8
+        ],
+        "edge_count": 0,
+        "id": "rc39",
+        "is_main": false,
+        "node_count": 1,
+        "total_length_m": 0.0
+      },
+      {
+        "bbox": [
+          -714.4,
+          384.7,
+          -714.4,
+          384.7
+        ],
+        "edge_count": 0,
+        "id": "rc40",
+        "is_main": false,
+        "node_count": 1,
+        "total_length_m": 0.0
+      },
+      {
+        "bbox": [
+          -786.3,
+          196.0,
+          -786.3,
+          196.0
+        ],
+        "edge_count": 0,
+        "id": "rc41",
+        "is_main": false,
+        "node_count": 1,
+        "total_length_m": 0.0
+      },
+      {
+        "bbox": [
+          -787.0,
+          199.3,
+          -787.0,
+          199.3
+        ],
+        "edge_count": 0,
+        "id": "rc42",
+        "is_main": false,
+        "node_count": 1,
+        "total_length_m": 0.0
+      },
+      {
+        "bbox": [
+          -816.4,
+          229.7,
+          -816.4,
+          229.7
+        ],
+        "edge_count": 0,
+        "id": "rc43",
+        "is_main": false,
+        "node_count": 1,
+        "total_length_m": 0.0
+      },
+      {
+        "bbox": [
+          -822.5,
+          231.2,
+          -822.5,
+          231.2
+        ],
+        "edge_count": 0,
+        "id": "rc44",
+        "is_main": false,
+        "node_count": 1,
+        "total_length_m": 0.0
+      },
+      {
+        "bbox": [
+          -829.1,
+          236.6,
+          -829.1,
+          236.6
+        ],
+        "edge_count": 0,
+        "id": "rc45",
+        "is_main": false,
+        "node_count": 1,
+        "total_length_m": 0.0
+      },
+      {
+        "bbox": [
+          -839.4,
+          247.2,
+          -839.4,
+          247.2
+        ],
+        "edge_count": 0,
+        "id": "rc46",
+        "is_main": false,
+        "node_count": 1,
+        "total_length_m": 0.0
+      },
+      {
+        "bbox": [
+          -846.2,
+          250.9,
+          -846.2,
+          250.9
+        ],
+        "edge_count": 0,
+        "id": "rc47",
+        "is_main": false,
+        "node_count": 1,
+        "total_length_m": 0.0
+      },
+      {
+        "bbox": [
+          -855.1,
+          251.9,
+          -855.1,
+          251.9
+        ],
+        "edge_count": 0,
+        "id": "rc48",
+        "is_main": false,
+        "node_count": 1,
+        "total_length_m": 0.0
+      },
+      {
+        "bbox": [
+          -908.0,
+          436.3,
+          -908.0,
+          436.3
+        ],
+        "edge_count": 0,
+        "id": "rc49",
+        "is_main": false,
+        "node_count": 1,
+        "total_length_m": 0.0
+      },
+      {
+        "bbox": [
+          -909.9,
+          674.8,
+          -909.9,
+          674.8
+        ],
+        "edge_count": 0,
+        "id": "rc50",
+        "is_main": false,
+        "node_count": 1,
+        "total_length_m": 0.0
+      },
+      {
+        "bbox": [
+          -910.9,
+          441.8,
+          -910.9,
+          441.8
+        ],
+        "edge_count": 0,
+        "id": "rc51",
+        "is_main": false,
+        "node_count": 1,
+        "total_length_m": 0.0
+      },
+      {
+        "bbox": [
+          -980.2,
+          251.5,
+          -980.2,
+          251.5
+        ],
+        "edge_count": 0,
+        "id": "rc52",
+        "is_main": false,
+        "node_count": 1,
+        "total_length_m": 0.0
+      },
+      {
+        "bbox": [
+          -997.5,
+          252.5,
+          -997.5,
+          252.5
+        ],
+        "edge_count": 0,
+        "id": "rc53",
+        "is_main": false,
+        "node_count": 1,
+        "total_length_m": 0.0
+      }
+    ]
+  },
+  "segments": {
+    "blocked_count": 34,
+    "by_road_type_and_status": {
+      "corridor": {
+        "ok": 52,
+        "same_node": 1
+      },
+      "cycleway": {
+        "no_entry": 1,
+        "ok": 229
+      },
+      "footway": {
+        "no_entry": 1,
+        "ok": 604
+      },
+      "living_street": {
+        "ok": 21
+      },
+      "path": {
+        "ok": 15
+      },
+      "residential": {
+        "closed": 20,
+        "ok": 3670
+      },
+      "secondary": {
+        "ok": 87
+      },
+      "service": {
+        "closed": 12,
+        "ok": 500
+      },
+      "steps": {
+        "ok": 35
+      },
+      "tertiary": {
+        "ok": 109
+      },
+      "track": {
+        "ok": 25
+      },
+      "trunk": {
+        "ok": 72
+      },
+      "trunk_link": {
+        "ok": 1
+      },
+      "unclassified": {
+        "ok": 150
+      }
+    },
+    "by_status": {
+      "closed": 32,
+      "no_entry": 2,
+      "ok": 5570,
+      "same_node": 1
+    },
+    "ok_count": 5570,
+    "raw_zero_length_point_pairs": 1,
+    "same_node_detail": [
+      {
+        "edge_id": "e_1110_2",
+        "node": "n_-2193_2725",
+        "road_name": null,
+        "road_type": "corridor"
+      }
+    ],
+    "structural_count": 5604,
+    "total_consecutive_pairs": 5605
+  },
+  "structural_components": {
+    "count": 28,
+    "rows": [
+      {
+        "bbox": [
+          -1698.5,
+          -1686.7,
+          1695.7,
+          1699.4
+        ],
+        "edge_count": 5389,
+        "id": "sc0",
+        "is_main": true,
+        "node_count": 4820,
+        "total_length_m": 156156.652
+      },
+      {
+        "bbox": [
+          274.6,
+          309.1,
+          461.3,
+          377.8
+        ],
+        "edge_count": 61,
+        "id": "sc1",
+        "is_main": false,
+        "node_count": 59,
+        "total_length_m": 594.584
+      },
+      {
+        "bbox": [
+          -1548.1,
+          1219.5,
+          -918.2,
+          1694.5
+        ],
+        "edge_count": 49,
+        "id": "sc2",
+        "is_main": false,
+        "node_count": 48,
+        "total_length_m": 2541.073
+      },
+      {
+        "bbox": [
+          -334.4,
+          -1665.5,
+          58.4,
+          -1119.5
+        ],
+        "edge_count": 27,
+        "id": "sc3",
+        "is_main": false,
+        "node_count": 25,
+        "total_length_m": 2037.994
+      },
+      {
+        "bbox": [
+          -390.2,
+          275.7,
+          -276.9,
+          317.7
+        ],
+        "edge_count": 8,
+        "id": "sc4",
+        "is_main": false,
+        "node_count": 9,
+        "total_length_m": 155.953
+      },
+      {
+        "bbox": [
+          -246.0,
+          259.1,
+          -242.6,
+          262.2
+        ],
+        "edge_count": 6,
+        "id": "sc5",
+        "is_main": false,
+        "node_count": 6,
+        "total_length_m": 13.764
+      },
+      {
+        "bbox": [
+          -389.2,
+          592.3,
+          -383.4,
+          697.3
+        ],
+        "edge_count": 5,
+        "id": "sc6",
+        "is_main": false,
+        "node_count": 6,
+        "total_length_m": 109.998
+      },
+      {
+        "bbox": [
+          -399.8,
+          785.0,
+          -394.1,
+          888.2
+        ],
+        "edge_count": 5,
+        "id": "sc7",
+        "is_main": false,
+        "node_count": 6,
+        "total_length_m": 108.1
+      },
+      {
+        "bbox": [
+          -401.5,
+          558.3,
+          -395.8,
+          665.2
+        ],
+        "edge_count": 5,
+        "id": "sc8",
+        "is_main": false,
+        "node_count": 6,
+        "total_length_m": 111.737
+      },
+      {
+        "bbox": [
+          -402.0,
+          463.5,
+          -396.3,
+          553.8
+        ],
+        "edge_count": 5,
+        "id": "sc9",
+        "is_main": false,
+        "node_count": 6,
+        "total_length_m": 95.179
+      },
+      {
+        "bbox": [
+          -403.7,
+          388.1,
+          -398.0,
+          457.2
+        ],
+        "edge_count": 5,
+        "id": "sc10",
+        "is_main": false,
+        "node_count": 6,
+        "total_length_m": 73.924
+      },
+      {
+        "bbox": [
+          -233.6,
+          284.7,
+          -229.4,
+          288.1
+        ],
+        "edge_count": 6,
+        "id": "sc11",
+        "is_main": false,
+        "node_count": 5,
+        "total_length_m": 14.494
+      },
+      {
+        "bbox": [
+          -276.0,
+          -898.8,
+          -230.2,
+          -863.0
+        ],
+        "edge_count": 4,
+        "id": "sc12",
+        "is_main": false,
+        "node_count": 5,
+        "total_length_m": 99.53
+      },
+      {
+        "bbox": [
+          -246.4,
+          282.2,
+          -242.8,
+          285.3
+        ],
+        "edge_count": 6,
+        "id": "sc13",
+        "is_main": false,
+        "node_count": 5,
+        "total_length_m": 14.16
+      },
+      {
+        "bbox": [
+          -250.0,
+          269.7,
+          -247.6,
+          274.6
+        ],
+        "edge_count": 6,
+        "id": "sc14",
+        "is_main": false,
+        "node_count": 5,
+        "total_length_m": 14.521
+      },
+      {
+        "bbox": [
+          -223.3,
+          263.4,
+          -221.3,
+          266.4
+        ],
+        "edge_count": 2,
+        "id": "sc15",
+        "is_main": false,
+        "node_count": 3,
+        "total_length_m": 4.29
+      },
+      {
+        "bbox": [
+          -223.2,
+          277.9,
+          -221.5,
+          281.4
+        ],
+        "edge_count": 2,
+        "id": "sc16",
+        "is_main": false,
+        "node_count": 3,
+        "total_length_m": 4.34
+      },
+      {
+        "bbox": [
+          -25.9,
+          263.1,
+          -23.2,
+          292.5
+        ],
+        "edge_count": 2,
+        "id": "sc17",
+        "is_main": false,
+        "node_count": 3,
+        "total_length_m": 31.441
+      },
+      {
+        "bbox": [
+          -265.2,
+          -895.8,
+          -252.5,
+          -888.8
+        ],
+        "edge_count": 2,
+        "id": "sc18",
+        "is_main": false,
+        "node_count": 3,
+        "total_length_m": 19.6
+      },
+      {
+        "bbox": [
+          -0.1,
+          -89.3,
+          0.4,
+          -86.6
+        ],
+        "edge_count": 1,
+        "id": "sc19",
+        "is_main": false,
+        "node_count": 2,
+        "total_length_m": 2.746
+      },
+      {
+        "bbox": [
+          -222.1,
+          270.7,
+          -211.6,
+          270.7
+        ],
+        "edge_count": 1,
+        "id": "sc20",
+        "is_main": false,
+        "node_count": 2,
+        "total_length_m": 10.5
+      },
+      {
+        "bbox": [
+          105.6,
+          944.2,
+          107.6,
+          944.3
+        ],
+        "edge_count": 1,
+        "id": "sc21",
+        "is_main": false,
+        "node_count": 2,
+        "total_length_m": 2.002
+      },
+      {
+        "bbox": [
+          106.3,
+          1037.7,
+          108.3,
+          1037.7
+        ],
+        "edge_count": 1,
+        "id": "sc22",
+        "is_main": false,
+        "node_count": 2,
+        "total_length_m": 2.0
+      },
+      {
+        "bbox": [
+          107.1,
+          990.8,
+          109.0,
+          990.8
+        ],
+        "edge_count": 1,
+        "id": "sc23",
+        "is_main": false,
+        "node_count": 2,
+        "total_length_m": 1.9
+      },
+      {
+        "bbox": [
+          1181.2,
+          1477.0,
+          1206.8,
+          1576.7
+        ],
+        "edge_count": 1,
+        "id": "sc24",
+        "is_main": false,
+        "node_count": 2,
+        "total_length_m": 102.934
+      },
+      {
+        "bbox": [
+          144.7,
+          987.3,
+          146.7,
+          987.3
+        ],
+        "edge_count": 1,
+        "id": "sc25",
+        "is_main": false,
+        "node_count": 2,
+        "total_length_m": 2.0
+      },
+      {
+        "bbox": [
+          144.9,
+          945.6,
+          146.9,
+          945.6
+        ],
+        "edge_count": 1,
+        "id": "sc26",
+        "is_main": false,
+        "node_count": 2,
+        "total_length_m": 2.0
+      },
+      {
+        "bbox": [
+          196.8,
+          943.9,
+          198.8,
+          943.9
+        ],
+        "edge_count": 1,
+        "id": "sc27",
+        "is_main": false,
+        "node_count": 2,
+        "total_length_m": 2.0
+      }
+    ]
+  }
+}

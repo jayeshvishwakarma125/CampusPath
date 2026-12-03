@@ -1,0 +1,485 @@
+{
+  "acronym_collisions": {
+    "count": 23,
+    "sample": {
+      "ael": [
+        "Aeronautical Engineering Lab",
+        "Aerospace Engineering Labs"
+      ],
+      "ag": [
+        "ACES ground",
+        "Auditorium Grounds"
+      ],
+      "bs": [
+        "Beer Shop",
+        "Burger Singh"
+      ],
+      "cc": [
+        "C3i Center",
+        "Community Centre",
+        "Computer Centre",
+        "Cup n Cone"
+      ],
+      "cs": [
+        "Campus D Shop",
+        "Campus E Shop",
+        "Campus School",
+        "Central Store"
+      ],
+      "fab": [
+        "Faculty Apartment (A-Block)",
+        "Faculty Apartment (B-block)",
+        "Faculty Apartment (C-Block)",
+        "Faculty Apartment (D-Block)"
+      ],
+      "fs": [
+        "Fascia Salon",
+        "Fire Station"
+      ],
+      "h10b": [
+        "Hall 10 Block A",
+        "Hall 10 Block B",
+        "Hall 10 Block C"
+      ],
+      "h11b": [
+        "Hall 11 Block A",
+        "Hall 11 Block B",
+        "Hall 11 Block C"
+      ],
+      "h12b": [
+        "Hall 12 Block A",
+        "Hall 12 Block B",
+        "Hall 12 Block C",
+        "Hall 12 Block D",
+        "Hall 12 Block E",
+        "Hall 12 Block F"
+      ],
+      "h12bc": [
+        "Hall 12 Badminton Court",
+        "Hall 12 Basketball Court"
+      ],
+      "h13b": [
+        "Hall 13 Block A",
+        "Hall 13 Block B",
+        "Hall 13 Block C",
+        "Hall 13 Block D",
+        "Hall 13 Block E",
+        "Hall 13 Block F"
+      ],
+      "h14b": [
+        "Hall 14 Block A",
+        "Hall 14 Block B",
+        "Hall 14 Block C"
+      ],
+      "h2b": [
+        "Hall 2 Block A",
+        "Hall 2 Block B",
+        "Hall 2 Block C",
+        "Hall 2 Block D",
+        "Hall 2 Block E",
+        "Hall 2 Block F",
+        "Hall 2 Block G"
+      ],
+      "h5b": [
+        "Hall 5 Block A",
+        "Hall 5 Block B",
+        "Hall 5 Block C",
+        "Hall 5 Block D",
+        "Hall 5 Block E",
+        "Hall 5 Block F",
+        "Hall 5 Block G",
+        "Hall 5 Block H",
+        "Hall 5 Block I"
+      ],
+      "h8b": [
+        "Hall 8 Block A",
+        "Hall 8 Block B",
+        "Hall 8 Block C",
+        "Hall 8 Block D",
+        "Hall 8 Block E",
+        "Hall 8 Block F",
+        "Hall 8 Block G",
+        "Hall 8 Block H",
+        "Hall 8 Block I"
+      ],
+      "h9b": [
+        "Hall 9 Block A",
+        "Hall 9 Block B",
+        "Hall 9 Block C",
+        "Hall 9 Block D",
+        "Hall 9 Block E",
+        "Hall 9 Block F",
+        "Hall 9 Block G",
+        "Hall 9 Block H"
+      ],
+      "osc": [
+        "Old Shopping Complex",
+        "Old Sports Complex"
+      ],
+      "pc": [
+        "Petra Cafe",
+        "Police Chowki"
+      ],
+      "pg": [
+        "PE Ground",
+        "Pronite Ground"
+      ],
+      "sl": [
+        "Southern Labs",
+        "Student Lounge"
+      ],
+      "ss": [
+        "Saumya Sports",
+        "Swaad Sangam"
+      ],
+      "tcc": [
+        "Tennis Court C1",
+        "Tennis Court C2",
+        "Tennis Court C3",
+        "Tennis Court C4",
+        "Tennis Court C5",
+        "Tennis Court C6"
+      ]
+    }
+  },
+  "alias_key_collisions": {
+    "count": 4,
+    "sample": {
+      "biological sciences bioengineering": [
+        "Biological Sciences and Bioengineering",
+        "Dept of BSBE"
+      ],
+      "health centre": [
+        "HC",
+        "Health Centre"
+      ],
+      "l20": [
+        "L20",
+        "New Lecture Hall Complex"
+      ],
+      "old lecture hall complex": [
+        "L7",
+        "Old Lecture Hall Complex"
+      ]
+    }
+  },
+  "caveat": "derived counts; landmark-pushed labels not evaluated; not browser-verified",
+  "dedupe": {
+    "dropped_names": [
+      "4th Avenue",
+      "6th Avenue",
+      "IIT Kanpur Main Road",
+      "Technopark"
+    ],
+    "labels_dropped_by_lowercase_name": 12,
+    "places_not_labelled_because_name_equals_existing_label": [
+      "Domino's",
+      "Employees Association",
+      "Fire Station",
+      "Flight Lab",
+      "Girls Hall 1",
+      "Gupta Shake and Icecream Shop",
+      "ICICI Bank",
+      "L8",
+      "L9",
+      "Nescafé",
+      "Old Shopping Complex",
+      "Saumya Sports",
+      "Tata 1MG Pharmacy",
+      "Union Bank of India",
+      "Visitor Hostel",
+      "Visitor's Hostel 2 (International Hostel)"
+    ]
+  },
+  "direction_destinations_excluding_lanes": {
+    "by_source": {
+      "building": 96,
+      "building_hall_block": 83,
+      "building_service": 5,
+      "info_kargil": 1,
+      "info_lecture_hall": 2,
+      "info_tennis_court": 6,
+      "info_tutorial_room": 24,
+      "place": 150
+    },
+    "table": [
+      {
+        "category": "academic",
+        "count": 24,
+        "kind": "blk"
+      },
+      {
+        "category": "civic",
+        "count": 5,
+        "kind": "blk"
+      },
+      {
+        "category": "food",
+        "count": 16,
+        "kind": "blk"
+      },
+      {
+        "category": "hostel",
+        "count": 67,
+        "kind": "blk"
+      },
+      {
+        "category": "sports",
+        "count": 6,
+        "kind": "blk"
+      },
+      {
+        "category": "health",
+        "count": 1,
+        "kind": "feat"
+      },
+      {
+        "category": "academic",
+        "count": 101,
+        "kind": "place"
+      },
+      {
+        "category": "civic",
+        "count": 28,
+        "kind": "place"
+      },
+      {
+        "category": "food",
+        "count": 35,
+        "kind": "place"
+      },
+      {
+        "category": "health",
+        "count": 1,
+        "kind": "place"
+      },
+      {
+        "category": "hostel",
+        "count": 31,
+        "kind": "place"
+      },
+      {
+        "category": "shop",
+        "count": 30,
+        "kind": "place"
+      },
+      {
+        "category": "sports",
+        "count": 19,
+        "kind": "place"
+      },
+      {
+        "category": "worship",
+        "count": 3,
+        "kind": "place"
+      }
+    ],
+    "total": 367
+  },
+  "duplicate_lowercase_names_among_searchable_labels": {
+    "4th avenue": 4,
+    "6th avenue": 6,
+    "iit kanpur main road": 4,
+    "technopark": 2
+  },
+  "effective_data": {
+    "buildings_effective": 623,
+    "buildings_named_effective": 199,
+    "buildings_named_raw": 191,
+    "buildings_raw": 613,
+    "hall12_source_buildings_kept_for_mirror": [
+      "Hall 12 Block A",
+      "Hall 12 Block B",
+      "Hall 12 Block C",
+      "Hall 12 Block D",
+      "Hall 12 Block E",
+      "Hall 12 Block F",
+      "Hall 12 Mess",
+      "Hall12 Canteen"
+    ],
+    "places_after_runtime_filter": 166,
+    "places_raw": 168,
+    "places_removed_by_data_js": [
+      "Wazwan Foods",
+      "Chocolate Room"
+    ]
+  },
+  "labels_before_dedupe": {
+    "by_source": {
+      "building": 97,
+      "building_hall_block": 83,
+      "building_service": 5,
+      "info_kargil": 1,
+      "info_lecture_hall": 2,
+      "info_tennis_court": 6,
+      "info_tutorial_room": 24,
+      "lane": 58,
+      "place": 150
+    },
+    "total": 426
+  },
+  "landmark_labels_not_derived": {
+    "count": 6,
+    "labels": [
+      {
+        "cat": "civic",
+        "file": "js/landmarks/academic.js",
+        "line": 109,
+        "name": "Cessna VT-DUM"
+      },
+      {
+        "cat": "civic",
+        "file": "js/landmarks/gates.js",
+        "line": 18,
+        "name": "Main Gate (SIS)"
+      },
+      {
+        "cat": "civic",
+        "file": "js/landmarks/oat-sac.js",
+        "line": 28,
+        "name": "SAC Tower"
+      },
+      {
+        "cat": "food",
+        "file": "js/landmarks/oat-sac.js",
+        "line": 110,
+        "name": "OAT Food Court"
+      },
+      {
+        "cat": "civic",
+        "file": "js/landmarks/pronite.js",
+        "line": 9,
+        "name": "Pronite Stage"
+      },
+      {
+        "cat": "civic",
+        "file": "js/landmarks/services.js",
+        "line": 31,
+        "name": "India Post Office"
+      }
+    ],
+    "name_already_present_in_derived_set": []
+  },
+  "method": "static emulation of data.js, buildings.js, places.js, power-entrances.js:52, labels.js:4, search.js",
+  "named_buildings_without_a_search_label": {
+    "bare_hall_names_only_feed_hall_group": [],
+    "skip_regex_names": [
+      "33 K.V.A. Substation",
+      "Atmospheric Monitoring Station",
+      "Building 2",
+      "Central AC Plant",
+      "Central Store",
+      "Electric Substation No 1",
+      "Electric Substation No 12",
+      "Electric Substation No 5",
+      "Electric Substation No 6",
+      "Electrical Maintenance Office (Hostel Area)",
+      "House 1",
+      "House 2",
+      "IIT Kanpur",
+      "Old Sports Complex Gym",
+      "SBI",
+      "Security Control Room",
+      "Smart Grid Semi-Urban Field Pilot (Lanes 32 and 33)",
+      "Workshop",
+      "subway"
+    ]
+  },
+  "runtime_rules": {
+    "default_tier_rule_line": 20,
+    "directions_exclude": [
+      "lane",
+      "special",
+      "person without building"
+    ],
+    "directions_suggest_line": 153,
+    "label_sort_line": 4,
+    "search_dedupe_line": 5,
+    "searchable_kinds": [
+      "(none)=place/building",
+      "feat",
+      "blk",
+      "lane"
+    ]
+  },
+  "search_items": {
+    "table": [
+      {
+        "category": "academic",
+        "count": 24,
+        "kind": "blk"
+      },
+      {
+        "category": "civic",
+        "count": 5,
+        "kind": "blk"
+      },
+      {
+        "category": "food",
+        "count": 16,
+        "kind": "blk"
+      },
+      {
+        "category": "hostel",
+        "count": 67,
+        "kind": "blk"
+      },
+      {
+        "category": "sports",
+        "count": 6,
+        "kind": "blk"
+      },
+      {
+        "category": "health",
+        "count": 1,
+        "kind": "feat"
+      },
+      {
+        "category": "<none>",
+        "count": 47,
+        "kind": "lane"
+      },
+      {
+        "category": "academic",
+        "count": 101,
+        "kind": "place"
+      },
+      {
+        "category": "civic",
+        "count": 28,
+        "kind": "place"
+      },
+      {
+        "category": "food",
+        "count": 35,
+        "kind": "place"
+      },
+      {
+        "category": "health",
+        "count": 1,
+        "kind": "place"
+      },
+      {
+        "category": "hostel",
+        "count": 31,
+        "kind": "place"
+      },
+      {
+        "category": "shop",
+        "count": 30,
+        "kind": "place"
+      },
+      {
+        "category": "sports",
+        "count": 19,
+        "kind": "place"
+      },
+      {
+        "category": "worship",
+        "count": 3,
+        "kind": "place"
+      }
+    ],
+    "total": 414
+  }
+}
