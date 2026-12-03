@@ -16,6 +16,9 @@
 /docs/**                text eol=lf
 /engine/**              text eol=lf
 /frontend/**            text eol=lf
+/backend/**             text eol=lf
+/run_campuspath.py      text eol=lf
+/SESSION_1_HANDOVER.md  text eol=lf
 /data/processed/**      text eol=lf
 /data/validation/**     text eol=lf
 /data/original/README.md text eol=lf

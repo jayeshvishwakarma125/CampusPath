@@ -149,6 +149,21 @@ Engine protocol (JSON Lines, `campuspath_engine --data DIR --serve`): request `{
 * **search** — params `{q: string, limit?: int (default 10, max 50)}`; data `{query, results: [{location_id, name, category, kind, match}]}`, `match` ∈ `exact` (hash table on normalised name/alias), `prefix` (trie on whole keys), `word_prefix` (trie on word starts). Empty query → `results: []`.
 * **trace** — params `{algorithm: dijkstra|astar|bfs|dfs|components, from?: endpoint, to?: endpoint, cost_model?, use_default_blocked?, blocked_edge_ids?, max_hops? (bfs), max_events? (default 50000)}`; `from` required except for `components`, `to` required for dijkstra/astar. Data `{algorithm, events: algorithm_event list, events_truncated, stats: {nodes_expanded, edges_examined, heap_pushes, runtime_us}, result}`; `result` is `{route}` (dijkstra/astar), `{start_node, visited, max_depth, max_hops}` (bfs), `{start_node, visited}` (dfs) or `{component_count, largest_sizes}` (components). BFS/DFS start at the endpoint of the snapped edge nearer to the snap point. BFS events: `level`, `push`/`pop` (cost = hop depth), `examine`; DFS: `push`/`pop`/`settle` (cost = discovery index), `examine`; components: one `comp` per node.
 
+### HTTP API — **frozen for Session 2; later changes need a Change-log entry**
+
+Every response is an `api_envelope`: `{ok: true, data, meta: {contract_version}}` or `{ok: false, error: {code, message, details?}}`.
+HTTP status per error code as in section 9; an unknown `/api/...` path returns 404 with code `INVALID_REQUEST`.
+
+| Method + path | Request | `data` |
+|---|---|---|
+| `GET /api/health` | — | `{status, nodes, edges, locations, max_walk_speed_mps, engine_pid, engine_restarts}` |
+| `GET /api/locations` | — | `{count, categories[], locations: [{id, name, category, kind, anchor, aliases[], details, flags, snap: {status, warnings, routable_component_id, distance_m, edge_id, point}}]}` |
+| `GET /api/search?q=&limit=` | query string | engine `search` data |
+| `POST /api/route` | `route_request` (validated) | `route_response` |
+| `POST /api/algorithm/trace` | engine `trace` params; `max_events` ≤ 200000 else `TRACE_TOO_LARGE` | engine `trace` data |
+| `GET /api/graph/stats` | — | `graph_statistics` |
+| `GET /api/map` | — | `map_geometry.json` (shape in README) |
+
 ## Change log
 
 | Session | Change | Reason |
