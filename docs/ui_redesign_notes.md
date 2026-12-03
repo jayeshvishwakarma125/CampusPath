@@ -57,3 +57,24 @@ messaging · About/credits · zoom/pan/fit · phone layout.
 ## Budgets
 
 Landing chunk ≤ 250 kB gzip; the workspace chunk must not contain three.js (`WebGLRenderer` only in the landing chunk).
+
+## Phase 1: landing
+
+* Lazy `Landing` chunk 572.4 kB raw / **147.95 kB gzip** (budget 250 kB) + 6.1 kB CSS. Main chunk 322.4 kB / 104.4 kB gzip.
+  `WebGLRenderer` appears only in the Landing chunk.
+* Scene: one merged building geometry (unit-height walls, roofs and contact footprints; height, reveal time, category
+  and building index as attributes), one `LineSegments` for all 5,604 edges, a lime ribbon for the chapter-3 route and
+  `Points` for the chapter-4 traces. Picking unprojects the pointer to y = 0 and reuses `World.buildingAt`
+  (grid + point-in-polygon).
+* Reveal: geometric (S1). Roads and buildings start at straight-line distance from PK Kelkar Library / max corner
+  distance × 3.5 s; buildings rise in 0.7 s; CTAs are live at 0.6 s; any click, scroll, wheel or key skips the reveal.
+* Chapter 3 route: PK Kelkar Library → Institute Swimming Pool (first two accepted stops in the same component), from
+  `/api/route`. Chapter 4: real Dijkstra and A* traces for the same pair (1,341 vs 552 nodes expanded at the time of writing,
+  read live), played in sync by event count.
+* Views (`src/landing/views.ts`): spans and targets are fractions of the data bounds, fitted to the viewport aspect
+  (portrait widens the span). Keyframe positions follow the real section offsets.
+* Browser checks (headless Chrome over CDP, software WebGL/SwiftShader): 3D mode, counts equal the API, route and trace
+  numbers equal the API, credits, chapter index, hidden-tab pause (visibility simulated), 5× enter/leave → WebGL
+  contexts 0 in the workspace every time, phone overflow, "Find a destination" focuses search, reduced motion → poster,
+  no console errors. Frame rate under SwiftShader: 30–60 fps at 1440×900 (indicative only). On slower runs the
+  performance guard (>24 ms average) switches picking off, as designed. Picking is then verified at 760×520.

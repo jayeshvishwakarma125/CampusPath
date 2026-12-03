@@ -246,3 +246,5 @@ button.step:hover { background: var(--paper-faint); }
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
   .spinner { animation: none; border-top-color: var(--lime); }
 }
+
+.ln-fallback { position: fixed; inset: 0; background: var(--midnight); display: grid; place-items: center; }

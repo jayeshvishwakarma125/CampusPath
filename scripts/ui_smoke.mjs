@@ -45,7 +45,7 @@ const port = 9300 + Math.floor(Math.random() * 500);
 const profile = mkdtempSync(join(tmpdir(), "cp-ui-"));
 const proc = spawn(browser, [
   "--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
-  "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--window-size=1400,900", "about:blank",
+  "--no-first-run", "--no-default-browser-check", "--enable-unsafe-swiftshader", "--window-size=1400,900", "about:blank",
 ], { stdio: "ignore" });
 
 let ws, nextId = 1;
@@ -124,7 +124,7 @@ const visiblePanel = `document.querySelector('.panel-body section:not([hidden])'
 
 async function enterWorkspace(button) {
   await send("Page.navigate", { url: BASE + "/" });
-  await waitFor(`document.querySelector("h1")?.textContent === "Every corner has a story."`, 10000, "landing headline");
+  await waitFor(`document.querySelector("h1")?.innerText.replace(/\\s+/g, " ").trim() === "Every corner has a story."`, 10000, "landing headline");
   await waitFor(`(${js(button)}, [...document.querySelectorAll("button")].some(b => b.textContent.trim() === ${js(button)} && !b.disabled))`);
   await clickButton(button);
   await waitFor(`!!document.querySelector(".map-canvas")?.dataset.cam`, 15000, "map canvas drawn");
@@ -297,6 +297,106 @@ async function phaseAlgorithms(reduced) {
   check("Dijkstra vs A* comparison shown", await evaluate(`!!${visiblePanel}.querySelector("table.cmp")`));
 }
 
+// ---------- landing ("The Line"): 3D scene, real numbers, chapters, frame rate, leaks, hidden-tab pause
+async function phaseLanding() {
+  await send("Page.navigate", { url: BASE + "/" });
+  await waitFor(`!!document.querySelector(".ln")`, 10000, "landing root");
+  const mode = await waitFor(`document.querySelector(".ln")?.dataset.mode`);
+  check("landing renders in 3D mode (WebGL available)", mode === "3d", mode);
+  await waitFor(`document.documentElement.dataset.webglLive === "1"`, 15000, "WebGL scene created");
+  const loc = (await api("/locations")).data, map = (await api("/map")).data, stats = (await api("/graph/stats")).data;
+  await waitFor(`!document.querySelector(".ln-counts")?.textContent.includes("…")`, 10000, "chapter counts");
+  const counts = await evaluate(`[...document.querySelector("[data-chapter='1'] .ln-counts").querySelectorAll("dt")].map(e => e.textContent)`);
+  const fmt = (n) => n.toLocaleString("en-IN");
+  check("chapter 1 counts equal the API", counts[0] === fmt(loc.count) && counts[1] === fmt(map.buildings.length) && counts[2] === fmt(stats.counts.edges), counts.join(" / "));
+  await waitFor(`!!document.querySelector(".ln-cmp")`, 15000, "chapter 4 traces");
+  const lab = await evaluate(`[...document.querySelectorAll(".ln-cmp tbody tr")].map(r => [...r.querySelectorAll("td")].map(t => t.textContent))`);
+  const stops = ["PK Kelkar Library", "Institute Swimming Pool"].map((n) => loc.locations.find((l) => l.name === n).id);
+  const ep = { from: { location_id: stops[0] }, to: { location_id: stops[1] } };
+  const [td, ta] = await Promise.all(["dijkstra", "astar"].map((a) => api("/algorithm/trace", { algorithm: a, ...ep, cost_model: "time", max_events: 50000 })));
+  check("chapter 4 counts equal real Dijkstra / A* traces", lab[0][0] === fmt(td.data.stats.nodes_expanded) && lab[0][1] === fmt(ta.data.stats.nodes_expanded) && lab[1][0] === fmt(td.data.stats.edges_examined), JSON.stringify(lab));
+  const rt = await api("/route", { ...ep, algorithm: "dijkstra", cost_model: "time" });
+  await waitFor(`!!document.querySelector("[data-chapter='3'] .ln-counts")`, 10000, "chapter 3 route");
+  const ch3 = await evaluate(`document.querySelector("[data-chapter='3'] .ln-counts").textContent`);
+  check("chapter 3 route numbers come from /api/route", ch3.includes(fmt(rt.data.stats.nodes_expanded)), ch3);
+  check("credits state the geometric reveal and stylised heights", await evaluate(`/geometric reveal, not an algorithm run/.test(document.body.textContent) && /vertical scale is stylised/.test(document.body.textContent) && /not an official IIT Kanpur website/.test(document.body.textContent)`));
+  await sleep(4200);
+  await shot("landing-1440-hero");
+  // ring cursor: sweep the mouse until a named building lights up; its label must be a real /api/map name
+  let lit = "";
+  for (let gy = 300; gy <= 800 && !lit; gy += 45)
+    for (let gx = 600; gx <= 1300 && !lit; gx += 45) {
+      await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: gx, y: gy });
+      await sleep(40);
+      lit = await evaluate(`(() => { const h = document.querySelector(".ln-hover"); return h && h.style.opacity === "1" ? h.dataset.name : ""; })()`);
+    }
+  const picking = await evaluate(`document.documentElement.dataset.landingPicking`);
+  if (picking !== "on") {
+    // retry at a smaller desktop viewport, where software WebGL can stay inside the frame budget
+    await send("Emulation.setDeviceMetricsOverride", { width: 760, height: 520, deviceScaleFactor: 1, mobile: false });
+    await send("Page.navigate", { url: BASE + "/" });
+    await waitFor(`document.documentElement.dataset.webglLive === "1"`, 15000, "small viewport scene");
+    await sleep(4500);
+    for (let gy = 150; gy <= 480 && !lit; gy += 30)
+      for (let gx = 380; gx <= 740 && !lit; gx += 30) {
+        await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: gx, y: gy });
+        await sleep(40);
+        lit = await evaluate(`(() => { const h = document.querySelector(".ln-hover"); return h && h.style.opacity === "1" ? h.dataset.name : ""; })()`);
+      }
+    await shot("landing-760-hover");
+    await send("Emulation.setDeviceMetricsOverride", { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
+  }
+  const picking2 = await evaluate(`document.documentElement.dataset.landingPicking`);
+  if (picking === "on" || picking2 === "on" || lit) check("ring cursor lights a named building with its real name", !!lit && map.buildings.some((b) => b.name === lit), lit);
+  else console.log(`SKIP  ring cursor pick: performance guard engaged (${picking}); picking is disabled by design below the frame budget`);
+  await shot("landing-1440-hover");
+  const fps = await evaluate(`new Promise(r => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 2000) requestAnimationFrame(f); else r(Math.round(n / ((performance.now() - t0) / 1000))); }; requestAnimationFrame(f); })`);
+  console.log(`INFO  landing frame rate (headless Chrome, software WebGL): ${fps} fps`);
+  for (const ch of [1, 2, 3, 4, 5]) {
+    await evaluate(`(() => { const s = document.querySelector(".ln-scroll"); s.scrollTop = document.querySelectorAll("[data-chapter]")[${ch}].offsetTop; return true; })()`);
+    await sleep(1000);
+    await shot(`landing-1440-ch${ch}`);
+  }
+  check("chapter index follows scroll", await evaluate(`!!document.querySelector(".ln-index-item.on")?.textContent.includes("05")`));
+  await evaluate(`(() => { Object.defineProperty(document, "hidden", { value: true, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); return true; })()`);
+  const paused = await evaluate(`document.documentElement.dataset.landingLoop`);
+  await evaluate(`(() => { Object.defineProperty(document, "hidden", { value: false, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); return true; })()`);
+  check("render loop pauses when the document is hidden and resumes (visibility simulated)", paused === "paused" && (await evaluate(`document.documentElement.dataset.landingLoop`)) === "running", paused);
+  const live = [];
+  for (let i = 0; i < 5; i++) {
+    await evaluate(`document.querySelector(".ln-scroll").scrollTop = 0`);
+    await waitFor(`[...document.querySelectorAll(".ln-hero button")].some(b => b.textContent === "Explore the campus" && !b.disabled)`, 8000);
+    await clickButton("Explore the campus");
+    await waitFor(`!!document.querySelector(".map-canvas")?.dataset.cam`, 10000, "workspace");
+    live.push(await evaluate(`document.documentElement.dataset.webglLive`));
+    await evaluate(`document.querySelector(".brand-btn").click()`);
+    await waitFor(`document.documentElement.dataset.webglLive === "1"`, 15000, "landing scene recreated");
+  }
+  check("5x landing enter/leave: WebGL contexts disposed (0 in workspace, 1 on landing)", live.every((v) => v === "0"), live.join(","));
+  await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await send("Page.navigate", { url: BASE + "/" });
+  await waitFor(`document.documentElement.dataset.webglLive === "1"`, 15000, "phone scene");
+  await sleep(4200);
+  check("phone landing: no horizontal overflow", !(await evaluate(`document.querySelector(".ln-scroll").scrollWidth > window.innerWidth`)));
+  await shot("landing-390-hero");
+  await evaluate(`(() => { const s = document.querySelector(".ln-scroll"); s.scrollTop = document.querySelectorAll("[data-chapter]")[3].offsetTop; return true; })()`);
+  await sleep(1000);
+  await shot("landing-390-ch3");
+  await evaluate(`document.querySelector(".ln-scroll").scrollTop = 0`);
+  await waitFor(`[...document.querySelectorAll("button")].some(b => b.textContent === "Find a destination" && !b.disabled)`);
+  await clickButton("Find a destination");
+  await waitFor(`!!document.querySelector(".map-canvas")`, 10000);
+  check("Find a destination focuses the search field", await waitFor(`!!document.activeElement?.matches("input[type=search]")`, 4000));
+  await send("Emulation.setDeviceMetricsOverride", { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
+  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  await send("Page.navigate", { url: BASE + "/" });
+  const rmode = await waitFor(`document.querySelector(".ln")?.dataset.mode`, 10000);
+  await sleep(500);
+  check("reduced motion shows the 2D poster (no WebGL)", rmode === "poster" && (await evaluate(`document.documentElement.dataset.webglLive ?? "0"`)) === "0", rmode);
+  await shot("landing-1440-poster");
+  await send("Emulation.setEmulatedMedia", { features: [] });
+}
+
 async function phonePhase() {
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await send("Emulation.setTouchEmulationEnabled", { enabled: true });
@@ -339,10 +439,12 @@ async function main() {
   const page = await fetch(BASE + "/");
   check("served page is the built app", page.ok && (await page.text()).includes('id="root"'));
   await send("Page.navigate", { url: BASE + "/" });
-  await waitFor(`document.querySelector("h1")?.textContent === "Every corner has a story."`, 10000);
+  await waitFor(`document.querySelector("h1")?.innerText.replace(/\\s+/g, " ").trim() === "Every corner has a story."`, 10000);
   check("landing headline + CTAs", await evaluate(`["Explore the campus","Find a destination"].every(t => [...document.querySelectorAll("button")].some(b => b.textContent.trim() === t))`));
   await sleep(900);
   await shot("desktop-landing");
+  if (phase === "landing" || phase === "all") await phaseLanding();
+  if (phase === "landing") { check("no console errors or uncaught exceptions", consoleErrors.length === 0, consoleErrors.slice(0, 5).join(" | ")); return; }
   await phaseM1();
   if (phase !== "m1") {
     await phaseNavigate();

@@ -30,10 +30,11 @@ export interface RouteState {
 interface Props {
   data: AppData;
   initialTab: Tab;
+  focusSearch?: boolean;
   onHome(): void;
 }
 
-export default function Workspace({ data, initialTab, onHome }: Props) {
+export default function Workspace({ data, initialTab, focusSearch, onHome }: Props) {
   const { world, locations } = data;
   const [tab, setTab] = useState<Tab>(initialTab);
   const [view, setView] = useState<MapView | null>(null);
@@ -314,7 +315,7 @@ export default function Workspace({ data, initialTab, onHome }: Props) {
           <button className="brand brand-btn" onClick={onHome} title="Back to start">
             <span className="brand-mark" aria-hidden="true" /> CampusPath
           </button>
-          <SearchBox placeholder="Search places, e.g. Kelkar, LHC, Hall 5" label="Search places" onSelect={onSearchSelect} />
+          <SearchBox placeholder="Search places, e.g. Kelkar, LHC, Hall 5" label="Search places" onSelect={onSearchSelect} autoFocus={focusSearch} />
           <nav className="tabs" role="tablist" aria-label="Panel sections">
             {tabs.map((t) => (
               <button

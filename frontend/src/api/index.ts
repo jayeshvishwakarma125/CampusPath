@@ -1,4 +1,5 @@
 // The single API client. Every number the UI shows about routes and algorithms comes through here.
+import type { GraphStatisticsFile } from "../../../contracts/campuspath";
 import type {
   ApiErrorBody,
   HealthResponse,
@@ -61,6 +62,7 @@ export const api = {
   health: () => request<HealthResponse>("/health"),
   locations: () => request<LocationsResponse>("/locations"),
   map: () => request<MapGeometry>("/map"),
+  graphStats: () => request<GraphStatisticsFile>("/graph/stats"),
   search: (q: string, limit = 8, signal?: AbortSignal) =>
     request<SearchResponse>(`/search?q=${encodeURIComponent(q)}&limit=${limit}`, { signal }),
   route: (req: RouteRequest, signal?: AbortSignal) => post<RouteResponse>("/route", req, signal),
