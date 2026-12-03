@@ -1,0 +1,120 @@
+{
+  "contract_version": "1.0.0",
+  "search_synonyms": {
+    "canteen": "canteen",
+    "food": "canteen",
+    "hospital": "health"
+  },
+  "locations": [
+    {
+      "id": "loc_building_0",
+      "name": "Sample Lecture Block",
+      "name_normalized": "sample lecture block",
+      "kind": "place",
+      "category": "academic",
+      "category_source": "rule",
+      "aliases": [
+        {
+          "text": "slb",
+          "origin": "acronym"
+        }
+      ],
+      "anchor": [
+        -870.0,
+        575.0
+      ],
+      "footprint_ref": {
+        "record_type": "building",
+        "record_index": 0,
+        "record_origin": "campus_json"
+      },
+      "entrances": [
+        {
+          "point": [
+            -860.0,
+            580.0
+          ],
+          "name": null,
+          "source": "dpts",
+          "dpts_type": "entrance"
+        },
+        {
+          "point": [
+            -855.0,
+            565.0
+          ],
+          "name": null,
+          "source": "dpts",
+          "dpts_type": "entrance_main"
+        }
+      ],
+      "details": {
+        "hours": null,
+        "website": null,
+        "operator": null,
+        "osm_ref": null,
+        "phone": null,
+        "level": null,
+        "cuisine": null,
+        "note": null
+      },
+      "snap": {
+        "method": "entrance_nearest_edge",
+        "provisional": false,
+        "edge_id": "e_103_0",
+        "t": 0.875,
+        "point": [
+          -850.0,
+          565.0
+        ],
+        "distance_m": 5.0,
+        "routable_component_id": "rc0",
+        "status": "snapped",
+        "warnings": [
+          "multiple_entrances"
+        ]
+      },
+      "entrance_snaps": [
+        {
+          "method": "entrance_nearest_edge",
+          "provisional": false,
+          "edge_id": "e_103_0",
+          "t": 0.5,
+          "point": [
+            -850.0,
+            580.0
+          ],
+          "distance_m": 10.0,
+          "routable_component_id": "rc0",
+          "status": "snapped",
+          "warnings": []
+        },
+        {
+          "method": "entrance_nearest_edge",
+          "provisional": false,
+          "edge_id": "e_103_0",
+          "t": 0.875,
+          "point": [
+            -850.0,
+            565.0
+          ],
+          "distance_m": 5.0,
+          "routable_component_id": "rc0",
+          "status": "snapped",
+          "warnings": []
+        }
+      ],
+      "source": {
+        "label_source": "building",
+        "record": {
+          "record_type": "building",
+          "record_index": 0,
+          "record_origin": "campus_json"
+        }
+      },
+      "merged_from": [],
+      "flags": [],
+      "accessible": true
+    }
+  ]
+}

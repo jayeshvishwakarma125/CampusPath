@@ -1,0 +1,489 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "location.schema.json",
+  "title": "locations.json",
+  "description": "Locations file.",
+  "type": "object",
+  "properties": {
+    "contract_version": {
+      "$ref": "common.schema.json#/$defs/contract_version",
+      "description": "Contract version; always 1.0.0."
+    },
+    "search_synonyms": {
+      "type": "object",
+      "description": "Whole-query rewrites from reference SYN (query -> replacement).",
+      "additionalProperties": {
+        "type": "string",
+        "description": "Replacement query."
+      }
+    },
+    "locations": {
+      "type": "array",
+      "description": "Locations sorted by id.",
+      "items": {
+        "$ref": "#/$defs/location",
+        "description": "One location."
+      }
+    }
+  },
+  "required": [
+    "contract_version",
+    "search_synonyms",
+    "locations"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "location": {
+      "type": "object",
+      "description": "A routable destination as assembled by the reference runtime.",
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/location_id",
+          "description": "Stable location ID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name after cleanName."
+        },
+        "name_normalized": {
+          "type": "string",
+          "description": "Name after the reference nrm() normaliser."
+        },
+        "kind": {
+          "type": "string",
+          "description": "Runtime label kind; place means the runtime kind is absent.",
+          "enum": [
+            "place",
+            "blk",
+            "feat"
+          ]
+        },
+        "category": {
+          "type": "string",
+          "description": "Category; uncategorised when unknown.",
+          "enum": [
+            "academic",
+            "hostel",
+            "food",
+            "shop",
+            "sports",
+            "worship",
+            "health",
+            "civic",
+            "uncategorised"
+          ]
+        },
+        "category_source": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "data (places c) or rule (code rule); null when uncategorised.",
+          "enum": [
+            "data",
+            "rule",
+            null
+          ]
+        },
+        "aliases": {
+          "type": "array",
+          "description": "Search aliases; not unique and never identifiers.",
+          "items": {
+            "$ref": "#/$defs/alias",
+            "description": "One alias."
+          }
+        },
+        "anchor": {
+          "$ref": "common.schema.json#/$defs/point",
+          "description": "Label position (buildings: vertex average of the outer ring)."
+        },
+        "footprint_ref": {
+          "description": "Building record whose footprint belongs to this location.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/record_ref"
+            }
+          ]
+        },
+        "entrances": {
+          "type": "array",
+          "description": "Known entrance points; may be empty, never fabricated.",
+          "items": {
+            "$ref": "#/$defs/entrance",
+            "description": "One entrance."
+          }
+        },
+        "details": {
+          "$ref": "#/$defs/details",
+          "description": "Attributes from matched info records; null when unknown."
+        },
+        "snap": {
+          "$ref": "#/$defs/snap",
+          "description": "Primary snap."
+        },
+        "entrance_snaps": {
+          "type": "array",
+          "description": "Snap per entrance, same order as entrances.",
+          "items": {
+            "$ref": "#/$defs/snap",
+            "description": "Entrance snap."
+          }
+        },
+        "source": {
+          "$ref": "#/$defs/source",
+          "description": "Where the location comes from."
+        },
+        "merged_from": {
+          "type": "array",
+          "description": "Location IDs merged into this one.",
+          "items": {
+            "$ref": "common.schema.json#/$defs/location_id",
+            "description": "Merged location."
+          }
+        },
+        "flags": {
+          "type": "array",
+          "description": "Data-quality flags.",
+          "items": {
+            "type": "string",
+            "description": "Flag code.",
+            "enum": [
+              "duplicate_name"
+            ]
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "name_normalized",
+        "kind",
+        "category",
+        "category_source",
+        "aliases",
+        "anchor",
+        "footprint_ref",
+        "entrances",
+        "details",
+        "snap",
+        "entrance_snaps",
+        "source",
+        "merged_from",
+        "flags"
+      ],
+      "additionalProperties": false
+    },
+    "snap": {
+      "type": "object",
+      "description": "Snap of a point onto the network.",
+      "properties": {
+        "method": {
+          "type": "string",
+          "description": "How the snapped point was chosen; entrance_nearest_edge is a derived implementation value, not named by the reference.",
+          "enum": [
+            "anchor_nearest_edge",
+            "entrance_nearest_edge"
+          ]
+        },
+        "provisional": {
+          "type": "boolean",
+          "description": "True when snapped from the anchor because no entrance is known."
+        },
+        "edge_id": {
+          "description": "Snapped edge; null when status has no edge.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "common.schema.json#/$defs/edge_id"
+            }
+          ]
+        },
+        "t": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Position on the edge from edge.from (0) to edge.to (1).",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "point": {
+          "description": "Snapped point on the edge.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "common.schema.json#/$defs/point"
+            }
+          ]
+        },
+        "distance_m": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Distance from the query point to the snapped point, metres.",
+          "minimum": 0
+        },
+        "routable_component_id": {
+          "description": "Routable component of the snapped edge.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "common.schema.json#/$defs/routable_component_id"
+            }
+          ]
+        },
+        "status": {
+          "type": "string",
+          "description": "Snap outcome. snapped only means a walkable segment was found; never proves a valid entrance connection.",
+          "enum": [
+            "snapped",
+            "no_eligible_edge",
+            "blocked_by_no_entry",
+            "non_main_routable_component"
+          ]
+        },
+        "warnings": {
+          "type": "array",
+          "description": "Informational warnings.",
+          "items": {
+            "type": "string",
+            "description": "Warning code.",
+            "enum": [
+              "far_from_network",
+              "closer_edge_in_non_main_routable_component",
+              "multiple_entrances"
+            ]
+          }
+        }
+      },
+      "required": [
+        "method",
+        "provisional",
+        "edge_id",
+        "t",
+        "point",
+        "distance_m",
+        "routable_component_id",
+        "status",
+        "warnings"
+      ],
+      "additionalProperties": false
+    },
+    "alias": {
+      "type": "object",
+      "description": "A search alias.",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "Alias text."
+        },
+        "origin": {
+          "type": "string",
+          "description": "Alias source.",
+          "enum": [
+            "alt",
+            "fn",
+            "styles_alt",
+            "acronym"
+          ]
+        }
+      },
+      "required": [
+        "text",
+        "origin"
+      ],
+      "additionalProperties": false
+    },
+    "record_ref": {
+      "type": "object",
+      "description": "Reference to a source record.",
+      "properties": {
+        "record_type": {
+          "type": "string",
+          "description": "Source array.",
+          "enum": [
+            "place",
+            "building",
+            "info"
+          ]
+        },
+        "record_index": {
+          "type": "integer",
+          "description": "Index in the source array (runtime_added: index in the effective array).",
+          "minimum": 0
+        },
+        "record_origin": {
+          "type": "string",
+          "description": "campus_json, or runtime_added by reference data.js.",
+          "enum": [
+            "campus_json",
+            "runtime_added"
+          ]
+        }
+      },
+      "required": [
+        "record_type",
+        "record_index",
+        "record_origin"
+      ],
+      "additionalProperties": false
+    },
+    "source": {
+      "type": "object",
+      "description": "Provenance of a location.",
+      "properties": {
+        "label_source": {
+          "type": "string",
+          "description": "Runtime label path that creates the destination.",
+          "enum": [
+            "place",
+            "building",
+            "building_hall_block",
+            "building_service",
+            "info_lecture_hall",
+            "info_tutorial_room",
+            "info_tennis_court",
+            "info_kargil"
+          ]
+        },
+        "record": {
+          "$ref": "#/$defs/record_ref",
+          "description": "Primary source record."
+        }
+      },
+      "required": [
+        "label_source",
+        "record"
+      ],
+      "additionalProperties": false
+    },
+    "entrance": {
+      "type": "object",
+      "description": "An entrance point.",
+      "properties": {
+        "point": {
+          "$ref": "common.schema.json#/$defs/point",
+          "description": "Entrance position."
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Entrance name; null when unnamed."
+        },
+        "source": {
+          "type": "string",
+          "description": "dpts record or reference GATES entry.",
+          "enum": [
+            "dpts",
+            "reference_gate"
+          ]
+        },
+        "dpts_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "dpts type for dpts entrances; null for reference gates.",
+          "enum": [
+            "entrance",
+            "entrance_main",
+            null
+          ]
+        }
+      },
+      "required": [
+        "point",
+        "name",
+        "source",
+        "dpts_type"
+      ],
+      "additionalProperties": false
+    },
+    "details": {
+      "type": "object",
+      "description": "Optional attributes; null when unknown. No accessibility field.",
+      "properties": {
+        "hours": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Opening hours (info h)."
+        },
+        "website": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Website (info web)."
+        },
+        "operator": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Operator (info op)."
+        },
+        "osm_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "OSM reference (info osm)."
+        },
+        "phone": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Phone (info ph)."
+        },
+        "level": {
+          "type": [
+            "string",
+            "number",
+            "null"
+          ],
+          "description": "Floor (info lv)."
+        },
+        "cuisine": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Cuisine (info cu)."
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Note (info ds)."
+        }
+      },
+      "required": [
+        "hours",
+        "website",
+        "operator",
+        "osm_ref",
+        "phone",
+        "level",
+        "cuisine",
+        "note"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

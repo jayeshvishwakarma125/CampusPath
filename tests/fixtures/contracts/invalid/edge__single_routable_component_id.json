@@ -1,0 +1,31 @@
+{
+  "contract_version": "1.0.0",
+  "edges": [
+    {
+      "id": "e_104_0",
+      "from": "n_-9100_6750",
+      "to": "n_-8270_6740",
+      "length_m": 83.006,
+      "walk_time_s": 63.851,
+      "road_type": "service",
+      "road_name": null,
+      "is_steps": false,
+      "is_corridor": false,
+      "snappable": true,
+      "default_blocked": true,
+      "blocked_reason": {
+        "rule": "closed_1",
+        "basis": "reference_hardcoded"
+      },
+      "structural_component_id": "sc0",
+      "joins_routable_components": true,
+      "source": {
+        "road_index": 104,
+        "seg_index": 0,
+        "level": null,
+        "bridge_flag": null
+      },
+      "routable_component_id": "rc0"
+    }
+  ]
+}

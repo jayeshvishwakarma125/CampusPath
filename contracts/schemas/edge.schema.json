@@ -1,0 +1,209 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "edge.schema.json",
+  "title": "edges.json",
+  "description": "Edges file.",
+  "type": "object",
+  "properties": {
+    "contract_version": {
+      "$ref": "common.schema.json#/$defs/contract_version",
+      "description": "Contract version; always 1.0.0."
+    },
+    "edges": {
+      "type": "array",
+      "description": "Edges sorted by id.",
+      "items": {
+        "$ref": "#/$defs/edge",
+        "description": "One edge."
+      }
+    }
+  },
+  "required": [
+    "contract_version",
+    "edges"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "edge": {
+      "type": "object",
+      "description": "An undirected walkable segment between two nodes.",
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/edge_id",
+          "description": "Stable edge ID."
+        },
+        "from": {
+          "$ref": "common.schema.json#/$defs/node_id",
+          "description": "First node in source point order."
+        },
+        "to": {
+          "$ref": "common.schema.json#/$defs/node_id",
+          "description": "Second node in source point order."
+        },
+        "length_m": {
+          "type": "number",
+          "description": "Euclidean length between the stored node positions, metres.",
+          "minimum": 0
+        },
+        "walk_time_s": {
+          "type": "number",
+          "description": "length_m / walk speed of road_type, seconds.",
+          "minimum": 0
+        },
+        "road_type": {
+          "type": "string",
+          "description": "Source road type (eligible types only).",
+          "enum": [
+            "corridor",
+            "cycleway",
+            "footway",
+            "living_street",
+            "path",
+            "residential",
+            "secondary",
+            "service",
+            "steps",
+            "tertiary",
+            "track",
+            "trunk",
+            "trunk_link",
+            "unclassified"
+          ]
+        },
+        "road_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Source road name; null when unnamed."
+        },
+        "is_steps": {
+          "type": "boolean",
+          "description": "road_type is steps. Not an accessibility statement."
+        },
+        "is_corridor": {
+          "type": "boolean",
+          "description": "road_type is corridor."
+        },
+        "snappable": {
+          "type": "boolean",
+          "description": "Eligible as a snap target by type (false for corridors)."
+        },
+        "default_blocked": {
+          "type": "boolean",
+          "description": "Matched a reference CLOSED or NOENTRY rule."
+        },
+        "blocked_reason": {
+          "description": "Rule that blocks the edge; null when not blocked.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/blocked_reason"
+            }
+          ]
+        },
+        "structural_component_id": {
+          "$ref": "common.schema.json#/$defs/structural_component_id",
+          "description": "Shared structural component of both endpoints."
+        },
+        "from_routable_component_id": {
+          "$ref": "common.schema.json#/$defs/routable_component_id",
+          "description": "Routable component of the from node."
+        },
+        "to_routable_component_id": {
+          "$ref": "common.schema.json#/$defs/routable_component_id",
+          "description": "Routable component of the to node."
+        },
+        "joins_routable_components": {
+          "type": "boolean",
+          "description": "True when the endpoint routable components differ (blocked edges only)."
+        },
+        "source": {
+          "$ref": "#/$defs/source",
+          "description": "Origin of the edge in campus.json."
+        }
+      },
+      "required": [
+        "id",
+        "from",
+        "to",
+        "length_m",
+        "walk_time_s",
+        "road_type",
+        "road_name",
+        "is_steps",
+        "is_corridor",
+        "snappable",
+        "default_blocked",
+        "blocked_reason",
+        "structural_component_id",
+        "from_routable_component_id",
+        "to_routable_component_id",
+        "joins_routable_components",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "blocked_reason": {
+      "type": "object",
+      "description": "Why an edge is default-blocked.",
+      "properties": {
+        "rule": {
+          "$ref": "common.schema.json#/$defs/rule_id",
+          "description": "Matching reference rule."
+        },
+        "basis": {
+          "type": "string",
+          "description": "Provenance of the rule.",
+          "enum": [
+            "reference_hardcoded"
+          ]
+        }
+      },
+      "required": [
+        "rule",
+        "basis"
+      ],
+      "additionalProperties": false
+    },
+    "source": {
+      "type": "object",
+      "description": "Position of the segment in campus.json.",
+      "properties": {
+        "road_index": {
+          "type": "integer",
+          "description": "Index in the roads array.",
+          "minimum": 0
+        },
+        "seg_index": {
+          "type": "integer",
+          "description": "0-based consecutive pair index within the road.",
+          "minimum": 0
+        },
+        "level": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Source lv; ignored by the reference router; meaning unknown; no routing semantics."
+        },
+        "bridge_flag": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Source b; ignored by the reference router; meaning unknown; no routing semantics."
+        }
+      },
+      "required": [
+        "road_index",
+        "seg_index",
+        "level",
+        "bridge_flag"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

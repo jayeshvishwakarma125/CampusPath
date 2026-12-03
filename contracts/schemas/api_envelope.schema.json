@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "api_envelope.schema.json",
+  "title": "API envelope",
+  "description": "Success or error envelope.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/success"
+    },
+    {
+      "$ref": "#/$defs/error"
+    }
+  ],
+  "$defs": {
+    "success": {
+      "type": "object",
+      "description": "Success envelope.",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "description": "Always true.",
+          "const": true
+        },
+        "data": {
+          "type": [
+            "object",
+            "array"
+          ],
+          "description": "Payload; schema per endpoint."
+        },
+        "meta": {
+          "$ref": "#/$defs/meta",
+          "description": "Metadata."
+        }
+      },
+      "required": [
+        "ok",
+        "data",
+        "meta"
+      ],
+      "additionalProperties": false
+    },
+    "meta": {
+      "type": "object",
+      "description": "Response metadata.",
+      "properties": {
+        "contract_version": {
+          "$ref": "common.schema.json#/$defs/contract_version",
+          "description": "Contract version; always 1.0.0."
+        }
+      },
+      "required": [
+        "contract_version"
+      ],
+      "additionalProperties": false
+    },
+    "error": {
+      "type": "object",
+      "description": "Error envelope.",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "description": "Always false.",
+          "const": false
+        },
+        "error": {
+          "$ref": "#/$defs/error_body",
+          "description": "Error."
+        }
+      },
+      "required": [
+        "ok",
+        "error"
+      ],
+      "additionalProperties": false
+    },
+    "error_body": {
+      "type": "object",
+      "description": "Error details.",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "Error code.",
+          "enum": [
+            "INVALID_JSON",
+            "INVALID_REQUEST",
+            "UNKNOWN_LOCATION",
+            "SAME_LOCATION",
+            "LOCATION_NOT_ROUTABLE",
+            "SNAP_TOO_FAR",
+            "UNREACHABLE",
+            "NO_ROUTE_AFTER_BLOCKING",
+            "UNKNOWN_EDGE",
+            "TRACE_TOO_LARGE",
+            "INTERNAL"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "description": "Human-readable message."
+        },
+        "details": {
+          "type": "object",
+          "description": "Optional free-form details."
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

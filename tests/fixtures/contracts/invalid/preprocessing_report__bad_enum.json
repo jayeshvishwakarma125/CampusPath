@@ -1,0 +1,50 @@
+{
+  "contract_version": "1.0.0",
+  "dataset_sha256": "cc7c6565112d31eecb588aaece96ba9f8005b350b24f8ae8b9b300aa89dfd035",
+  "config": {
+    "snap_review_threshold_m": 75,
+    "walk_speed_mps": {
+      "default": 1.3,
+      "steps": 0.55,
+      "corridor": 1.15
+    },
+    "access_walk_speed_mps": 1.3
+  },
+  "checksums": {
+    "data/original/campus.json": "cc7c6565112d31eecb588aaece96ba9f8005b350b24f8ae8b9b300aa89dfd035"
+  },
+  "skipped_segments": [
+    {
+      "edge_id": "e_1_0",
+      "reason": "closed"
+    }
+  ],
+  "near_miss_pairs": [],
+  "duplicate_names": [],
+  "merge_decisions": [],
+  "unmatched_info": [],
+  "locations_far_from_network": [
+    {
+      "location_id": "loc_place_1",
+      "distance_m": 120.0
+    }
+  ],
+  "locations_non_main_routable_component": [
+    "loc_place_2"
+  ],
+  "locations_provisional_snap": [
+    "loc_info_0",
+    "loc_place_0",
+    "loc_place_1",
+    "loc_place_2"
+  ],
+  "blocked_rules_matching_nothing": [
+    "closed_6",
+    "noentry_1"
+  ],
+  "alias_collisions": [],
+  "warnings": [],
+  "known_limitations": [
+    "Illustrative fixture; not generated from campus.json."
+  ]
+}

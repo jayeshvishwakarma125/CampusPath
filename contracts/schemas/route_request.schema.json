@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "route_request.schema.json",
+  "title": "Route request",
+  "description": "Route request.",
+  "$ref": "#/$defs/request",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "description": "Route request.",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/endpoint",
+          "description": "Start."
+        },
+        "to": {
+          "$ref": "#/$defs/endpoint",
+          "description": "Destination."
+        },
+        "algorithm": {
+          "type": "string",
+          "description": "Shortest-path algorithm.",
+          "enum": [
+            "dijkstra",
+            "astar"
+          ]
+        },
+        "cost_model": {
+          "type": "string",
+          "description": "Cost minimised: time (s) or distance (m).",
+          "enum": [
+            "time",
+            "distance"
+          ]
+        },
+        "use_default_blocked": {
+          "type": "boolean",
+          "description": "Apply default-blocked edges. Default true."
+        },
+        "blocked_edge_ids": {
+          "type": "array",
+          "description": "Extra edges to block for this request. Default [].",
+          "items": {
+            "$ref": "common.schema.json#/$defs/edge_id",
+            "description": "Edge."
+          }
+        },
+        "options": {
+          "$ref": "#/$defs/options",
+          "description": "Options."
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "algorithm",
+        "cost_model"
+      ],
+      "additionalProperties": false
+    },
+    "endpoint": {
+      "description": "Exactly one of location_id or point.",
+      "oneOf": [
+        {
+          "type": "object",
+          "description": "By location.",
+          "properties": {
+            "location_id": {
+              "$ref": "common.schema.json#/$defs/location_id",
+              "description": "Location."
+            }
+          },
+          "required": [
+            "location_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "By point.",
+          "properties": {
+            "point": {
+              "$ref": "common.schema.json#/$defs/point",
+              "description": "Point [x, z]."
+            }
+          },
+          "required": [
+            "point"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "options": {
+      "type": "object",
+      "description": "Request options.",
+      "properties": {
+        "avoid_steps": {
+          "type": "boolean",
+          "description": "Exclude steps edges. Default false."
+        },
+        "max_snap_distance_m": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Optional snap limit, metres. Default null = no limit.",
+          "minimum": 0
+        },
+        "trace": {
+          "$ref": "#/$defs/trace",
+          "description": "Trace options."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "trace": {
+      "type": "object",
+      "description": "Event trace options.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Return events. Default false."
+        },
+        "max_events": {
+          "type": "integer",
+          "description": "Event cap. Default 50000.",
+          "minimum": 1
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  }
+}

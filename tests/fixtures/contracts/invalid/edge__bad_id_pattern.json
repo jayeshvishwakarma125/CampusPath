@@ -1,0 +1,29 @@
+{
+  "contract_version": "1.0.0",
+  "edges": [
+    {
+      "id": "edge_101_0",
+      "from": "n_-9100_6000",
+      "to": "n_-9100_6750",
+      "length_m": 75.0,
+      "walk_time_s": 57.692,
+      "road_type": "residential",
+      "road_name": "Sample Road",
+      "is_steps": false,
+      "is_corridor": false,
+      "snappable": true,
+      "default_blocked": false,
+      "blocked_reason": null,
+      "structural_component_id": "sc0",
+      "from_routable_component_id": "rc0",
+      "to_routable_component_id": "rc0",
+      "joins_routable_components": false,
+      "source": {
+        "road_index": 101,
+        "seg_index": 0,
+        "level": null,
+        "bridge_flag": null
+      }
+    }
+  ]
+}

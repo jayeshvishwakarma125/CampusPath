@@ -1,0 +1,95 @@
+{
+  "contract_version": "1.0.0",
+  "nodes": [
+    {
+      "id": "n_-6000_5000",
+      "x": -600.0,
+      "z": 500.0,
+      "structural_component_id": "sc1",
+      "routable_component_id": "rc1",
+      "degree_structural": 1,
+      "degree_routable": 1
+    },
+    {
+      "id": "n_-6000_5400",
+      "x": -600.0,
+      "z": 540.0,
+      "structural_component_id": "sc1",
+      "routable_component_id": "rc1",
+      "degree_structural": 1,
+      "degree_routable": 1
+    },
+    {
+      "id": "n_-7440_6730",
+      "x": -744.0,
+      "z": 673.0,
+      "structural_component_id": "sc0",
+      "routable_component_id": "rc2",
+      "degree_structural": 2,
+      "degree_routable": 1
+    },
+    {
+      "id": "n_-7440_7330",
+      "x": -744.0,
+      "z": 733.0,
+      "structural_component_id": "sc0",
+      "routable_component_id": "rc2",
+      "degree_structural": 1,
+      "degree_routable": 1
+    },
+    {
+      "id": "n_-8000_6000",
+      "x": -800.0,
+      "z": 600.0,
+      "structural_component_id": "sc0",
+      "routable_component_id": "rc0",
+      "degree_structural": 1,
+      "degree_routable": 1
+    },
+    {
+      "id": "n_-8270_6740",
+      "x": -827.0,
+      "z": 674.0,
+      "structural_component_id": "sc0",
+      "routable_component_id": "rc3",
+      "degree_structural": 2,
+      "degree_routable": 0
+    },
+    {
+      "id": "n_-8500_5600",
+      "x": -850.0,
+      "z": 560.0,
+      "structural_component_id": "sc0",
+      "routable_component_id": "rc0",
+      "degree_structural": 1,
+      "degree_routable": 1
+    },
+    {
+      "id": "n_-8500_6000",
+      "x": -850.0,
+      "z": 600.0,
+      "structural_component_id": "sc0",
+      "routable_component_id": "rc0",
+      "degree_structural": 3,
+      "degree_routable": 3
+    },
+    {
+      "id": "n_-9100_6000",
+      "x": -910.0,
+      "z": 600.0,
+      "structural_component_id": "sc0",
+      "routable_component_id": "rc0",
+      "degree_structural": 2,
+      "degree_routable": 2
+    },
+    {
+      "id": "n_-9100_6750",
+      "x": -910.0,
+      "z": 675.0,
+      "structural_component_id": "sc0",
+      "routable_component_id": "rc0",
+      "degree_structural": 2,
+      "degree_routable": 1
+    }
+  ]
+}

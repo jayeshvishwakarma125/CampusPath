@@ -1,0 +1,14 @@
+{
+  "contract_version": "1.0.0",
+  "nodes": [
+    {
+      "id": "n_-0_12",
+      "x": -600.0,
+      "z": 500.0,
+      "structural_component_id": "sc1",
+      "routable_component_id": "rc1",
+      "degree_structural": 1,
+      "degree_routable": 1
+    }
+  ]
+}

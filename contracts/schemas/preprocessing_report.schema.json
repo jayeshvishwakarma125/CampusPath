@@ -1,0 +1,291 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "preprocessing_report.schema.json",
+  "title": "preprocessing_report.json",
+  "description": "Report file.",
+  "type": "object",
+  "properties": {
+    "contract_version": {
+      "$ref": "common.schema.json#/$defs/contract_version",
+      "description": "Contract version; always 1.0.0."
+    },
+    "dataset_sha256": {
+      "$ref": "common.schema.json#/$defs/sha256",
+      "description": "campus.json SHA-256 used."
+    },
+    "config": {
+      "type": "object",
+      "description": "Configuration used (free-form copy of preprocessing/config.json)."
+    },
+    "checksums": {
+      "type": "object",
+      "description": "File -> SHA-256 of inputs.",
+      "additionalProperties": {
+        "$ref": "common.schema.json#/$defs/sha256",
+        "description": "Digest."
+      }
+    },
+    "skipped_segments": {
+      "type": "array",
+      "description": "Pairs not written as edges.",
+      "items": {
+        "$ref": "#/$defs/skipped_segment",
+        "description": "Entry."
+      }
+    },
+    "near_miss_pairs": {
+      "type": "array",
+      "description": "Node pairs closer than the threshold in different routable components; never merged.",
+      "items": {
+        "$ref": "#/$defs/near_miss_pair",
+        "description": "Entry."
+      }
+    },
+    "duplicate_names": {
+      "type": "array",
+      "description": "Locations sharing a normalised name.",
+      "items": {
+        "$ref": "#/$defs/id_group",
+        "description": "Entry."
+      }
+    },
+    "merge_decisions": {
+      "type": "array",
+      "description": "Place/building merges.",
+      "items": {
+        "$ref": "#/$defs/merge_decision",
+        "description": "Entry."
+      }
+    },
+    "unmatched_info": {
+      "type": "array",
+      "description": "info records attached to no location.",
+      "items": {
+        "$ref": "#/$defs/unmatched_info",
+        "description": "Entry."
+      }
+    },
+    "locations_far_from_network": {
+      "type": "array",
+      "description": "Locations with warning far_from_network.",
+      "items": {
+        "$ref": "#/$defs/far_location",
+        "description": "Entry."
+      }
+    },
+    "locations_non_main_routable_component": {
+      "type": "array",
+      "description": "Locations with status non_main_routable_component.",
+      "items": {
+        "$ref": "common.schema.json#/$defs/location_id",
+        "description": "Location."
+      }
+    },
+    "locations_provisional_snap": {
+      "type": "array",
+      "description": "Locations whose primary snap is provisional.",
+      "items": {
+        "$ref": "common.schema.json#/$defs/location_id",
+        "description": "Location."
+      }
+    },
+    "blocked_rules_matching_nothing": {
+      "type": "array",
+      "description": "Rules with edge_count 0.",
+      "items": {
+        "$ref": "common.schema.json#/$defs/rule_id",
+        "description": "Rule."
+      }
+    },
+    "alias_collisions": {
+      "type": "array",
+      "description": "Alias keys shared by several locations.",
+      "items": {
+        "$ref": "#/$defs/id_group",
+        "description": "Entry."
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "description": "Warnings.",
+      "items": {
+        "type": "string",
+        "description": "Message."
+      }
+    },
+    "known_limitations": {
+      "type": "array",
+      "description": "Known limitations.",
+      "items": {
+        "type": "string",
+        "description": "Statement."
+      }
+    }
+  },
+  "required": [
+    "contract_version",
+    "dataset_sha256",
+    "config",
+    "checksums",
+    "skipped_segments",
+    "near_miss_pairs",
+    "duplicate_names",
+    "merge_decisions",
+    "unmatched_info",
+    "locations_far_from_network",
+    "locations_non_main_routable_component",
+    "locations_provisional_snap",
+    "blocked_rules_matching_nothing",
+    "alias_collisions",
+    "warnings",
+    "known_limitations"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "skipped_segment": {
+      "type": "object",
+      "description": "A skipped pair.",
+      "properties": {
+        "edge_id": {
+          "$ref": "common.schema.json#/$defs/edge_id",
+          "description": "ID the pair would have."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Why skipped.",
+          "enum": [
+            "same_node"
+          ]
+        }
+      },
+      "required": [
+        "edge_id",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "near_miss_pair": {
+      "type": "object",
+      "description": "A near-miss pair.",
+      "properties": {
+        "node_a": {
+          "$ref": "common.schema.json#/$defs/node_id",
+          "description": "First node."
+        },
+        "node_b": {
+          "$ref": "common.schema.json#/$defs/node_id",
+          "description": "Second node."
+        },
+        "distance_m": {
+          "type": "number",
+          "description": "Distance, metres.",
+          "minimum": 0
+        },
+        "routable_component_a": {
+          "$ref": "common.schema.json#/$defs/routable_component_id",
+          "description": "Component of node_a."
+        },
+        "routable_component_b": {
+          "$ref": "common.schema.json#/$defs/routable_component_id",
+          "description": "Component of node_b."
+        }
+      },
+      "required": [
+        "node_a",
+        "node_b",
+        "distance_m",
+        "routable_component_a",
+        "routable_component_b"
+      ],
+      "additionalProperties": false
+    },
+    "id_group": {
+      "type": "object",
+      "description": "A key shared by several locations.",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "Shared normalised name or alias key."
+        },
+        "location_ids": {
+          "type": "array",
+          "description": "Locations.",
+          "items": {
+            "$ref": "common.schema.json#/$defs/location_id",
+            "description": "Location."
+          },
+          "minItems": 2
+        }
+      },
+      "required": [
+        "key",
+        "location_ids"
+      ],
+      "additionalProperties": false
+    },
+    "merge_decision": {
+      "type": "object",
+      "description": "A merge.",
+      "properties": {
+        "primary_id": {
+          "$ref": "common.schema.json#/$defs/location_id",
+          "description": "Kept location."
+        },
+        "merged_from": {
+          "type": "array",
+          "description": "Merged locations.",
+          "items": {
+            "$ref": "common.schema.json#/$defs/location_id",
+            "description": "Location."
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "primary_id",
+        "merged_from"
+      ],
+      "additionalProperties": false
+    },
+    "unmatched_info": {
+      "type": "object",
+      "description": "An unmatched info record.",
+      "properties": {
+        "record_index": {
+          "type": "integer",
+          "description": "Index in info.",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string",
+          "description": "Record name."
+        }
+      },
+      "required": [
+        "record_index",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "far_location": {
+      "type": "object",
+      "description": "A far location.",
+      "properties": {
+        "location_id": {
+          "$ref": "common.schema.json#/$defs/location_id",
+          "description": "Location."
+        },
+        "distance_m": {
+          "type": "number",
+          "description": "Primary snap distance, metres.",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "location_id",
+        "distance_m"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

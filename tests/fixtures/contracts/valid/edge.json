@@ -1,0 +1,203 @@
+{
+  "contract_version": "1.0.0",
+  "edges": [
+    {
+      "id": "e_101_0",
+      "from": "n_-9100_6000",
+      "to": "n_-9100_6750",
+      "length_m": 75.0,
+      "walk_time_s": 57.692,
+      "road_type": "residential",
+      "road_name": "Sample Road",
+      "is_steps": false,
+      "is_corridor": false,
+      "snappable": true,
+      "default_blocked": false,
+      "blocked_reason": null,
+      "structural_component_id": "sc0",
+      "from_routable_component_id": "rc0",
+      "to_routable_component_id": "rc0",
+      "joins_routable_components": false,
+      "source": {
+        "road_index": 101,
+        "seg_index": 0,
+        "level": null,
+        "bridge_flag": null
+      }
+    },
+    {
+      "id": "e_102_0",
+      "from": "n_-9100_6000",
+      "to": "n_-8500_6000",
+      "length_m": 60.0,
+      "walk_time_s": 46.154,
+      "road_type": "footway",
+      "road_name": null,
+      "is_steps": false,
+      "is_corridor": false,
+      "snappable": true,
+      "default_blocked": false,
+      "blocked_reason": null,
+      "structural_component_id": "sc0",
+      "from_routable_component_id": "rc0",
+      "to_routable_component_id": "rc0",
+      "joins_routable_components": false,
+      "source": {
+        "road_index": 102,
+        "seg_index": 0,
+        "level": 1,
+        "bridge_flag": 1
+      }
+    },
+    {
+      "id": "e_102_1",
+      "from": "n_-8500_6000",
+      "to": "n_-8000_6000",
+      "length_m": 50.0,
+      "walk_time_s": 43.478,
+      "road_type": "corridor",
+      "road_name": null,
+      "is_steps": false,
+      "is_corridor": true,
+      "snappable": false,
+      "default_blocked": false,
+      "blocked_reason": null,
+      "structural_component_id": "sc0",
+      "from_routable_component_id": "rc0",
+      "to_routable_component_id": "rc0",
+      "joins_routable_components": false,
+      "source": {
+        "road_index": 102,
+        "seg_index": 1,
+        "level": null,
+        "bridge_flag": null
+      }
+    },
+    {
+      "id": "e_103_0",
+      "from": "n_-8500_6000",
+      "to": "n_-8500_5600",
+      "length_m": 40.0,
+      "walk_time_s": 72.727,
+      "road_type": "steps",
+      "road_name": null,
+      "is_steps": true,
+      "is_corridor": false,
+      "snappable": true,
+      "default_blocked": false,
+      "blocked_reason": null,
+      "structural_component_id": "sc0",
+      "from_routable_component_id": "rc0",
+      "to_routable_component_id": "rc0",
+      "joins_routable_components": false,
+      "source": {
+        "road_index": 103,
+        "seg_index": 0,
+        "level": null,
+        "bridge_flag": null
+      }
+    },
+    {
+      "id": "e_104_0",
+      "from": "n_-9100_6750",
+      "to": "n_-8270_6740",
+      "length_m": 83.006,
+      "walk_time_s": 63.851,
+      "road_type": "service",
+      "road_name": null,
+      "is_steps": false,
+      "is_corridor": false,
+      "snappable": true,
+      "default_blocked": true,
+      "blocked_reason": {
+        "rule": "closed_1",
+        "basis": "reference_hardcoded"
+      },
+      "structural_component_id": "sc0",
+      "from_routable_component_id": "rc0",
+      "to_routable_component_id": "rc3",
+      "joins_routable_components": true,
+      "source": {
+        "road_index": 104,
+        "seg_index": 0,
+        "level": null,
+        "bridge_flag": null
+      }
+    },
+    {
+      "id": "e_104_1",
+      "from": "n_-8270_6740",
+      "to": "n_-7440_6730",
+      "length_m": 83.006,
+      "walk_time_s": 63.851,
+      "road_type": "service",
+      "road_name": null,
+      "is_steps": false,
+      "is_corridor": false,
+      "snappable": true,
+      "default_blocked": true,
+      "blocked_reason": {
+        "rule": "closed_1",
+        "basis": "reference_hardcoded"
+      },
+      "structural_component_id": "sc0",
+      "from_routable_component_id": "rc3",
+      "to_routable_component_id": "rc2",
+      "joins_routable_components": true,
+      "source": {
+        "road_index": 104,
+        "seg_index": 1,
+        "level": null,
+        "bridge_flag": null
+      }
+    },
+    {
+      "id": "e_105_0",
+      "from": "n_-7440_6730",
+      "to": "n_-7440_7330",
+      "length_m": 60.0,
+      "walk_time_s": 46.154,
+      "road_type": "footway",
+      "road_name": null,
+      "is_steps": false,
+      "is_corridor": false,
+      "snappable": true,
+      "default_blocked": false,
+      "blocked_reason": null,
+      "structural_component_id": "sc0",
+      "from_routable_component_id": "rc2",
+      "to_routable_component_id": "rc2",
+      "joins_routable_components": false,
+      "source": {
+        "road_index": 105,
+        "seg_index": 0,
+        "level": null,
+        "bridge_flag": null
+      }
+    },
+    {
+      "id": "e_106_0",
+      "from": "n_-6000_5000",
+      "to": "n_-6000_5400",
+      "length_m": 40.0,
+      "walk_time_s": 30.769,
+      "road_type": "footway",
+      "road_name": null,
+      "is_steps": false,
+      "is_corridor": false,
+      "snappable": true,
+      "default_blocked": false,
+      "blocked_reason": null,
+      "structural_component_id": "sc1",
+      "from_routable_component_id": "rc1",
+      "to_routable_component_id": "rc1",
+      "joins_routable_components": false,
+      "source": {
+        "road_index": 106,
+        "seg_index": 0,
+        "level": null,
+        "bridge_flag": null
+      }
+    }
+  ]
+}

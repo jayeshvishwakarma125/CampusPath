@@ -1,0 +1,10 @@
+{
+  "ok": false,
+  "error": {
+    "code": "UNKNOWN_LOCATION",
+    "message": "No location with id loc_place_999.",
+    "details": {
+      "location_id": "loc_place_999"
+    }
+  }
+}

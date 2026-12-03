@@ -1,0 +1,61 @@
+{
+  "contract_version": "1.0.0",
+  "dataset_sha256": "cc7c6565112d31eecb588aaece96ba9f8005b350b24f8ae8b9b300aa89dfd035",
+  "rules": [
+    {
+      "id": "closed_1",
+      "type": "closed",
+      "index": 1,
+      "polyline": [
+        -910,
+        675,
+        -744,
+        673
+      ],
+      "description": "road south of Hall 9",
+      "edge_count": 2
+    },
+    {
+      "id": "closed_6",
+      "type": "closed",
+      "index": 6,
+      "polyline": [
+        -226,
+        -652,
+        -220,
+        -761
+      ],
+      "description": "airstrip chauraha: always closed towards the airstrip",
+      "edge_count": 0
+    },
+    {
+      "id": "noentry_1",
+      "type": "noentry",
+      "index": 1,
+      "polyline": [
+        -735,
+        815,
+        -735,
+        1015
+      ],
+      "description": "Hall 8, west side",
+      "edge_count": 0
+    }
+  ],
+  "blocked_edges": [
+    {
+      "edge_id": "e_104_0",
+      "blocked_reason": {
+        "rule": "closed_1",
+        "basis": "reference_hardcoded"
+      }
+    },
+    {
+      "edge_id": "e_104_1",
+      "blocked_reason": {
+        "rule": "closed_1",
+        "basis": "reference_hardcoded"
+      }
+    }
+  ]
+}

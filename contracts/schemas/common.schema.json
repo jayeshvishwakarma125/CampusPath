@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "common.schema.json",
+  "title": "Common definitions",
+  "description": "Shared ID patterns, points and constants. Not a file contract.",
+  "$defs": {
+    "contract_version": {
+      "type": "string",
+      "description": "Contract version string.",
+      "const": "1.0.0"
+    },
+    "sha256": {
+      "type": "string",
+      "description": "Lower-case hex SHA-256 digest.",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "node_id": {
+      "type": "string",
+      "description": "Node ID n_<kx>_<kz>, kx=floor(x*10+0.5), kz=floor(z*10+0.5); never -0.",
+      "pattern": "^n_(0|-?[1-9][0-9]*)_(0|-?[1-9][0-9]*)$"
+    },
+    "edge_id": {
+      "type": "string",
+      "description": "Edge ID e_<roadIndex>_<segIndex>; every consecutive point pair is counted.",
+      "pattern": "^e_(0|[1-9][0-9]*)_(0|[1-9][0-9]*)$"
+    },
+    "location_id": {
+      "type": "string",
+      "description": "Location ID loc_<source>_<index>; source is place, building or info.",
+      "pattern": "^loc_(place|building|info)_(0|[1-9][0-9]*)$"
+    },
+    "structural_component_id": {
+      "type": "string",
+      "description": "Structural component ID sc<k>; sc0 is the largest.",
+      "pattern": "^sc(0|[1-9][0-9]*)$"
+    },
+    "routable_component_id": {
+      "type": "string",
+      "description": "Routable component ID rc<k>; rc0 is the main routable component.",
+      "pattern": "^rc(0|[1-9][0-9]*)$"
+    },
+    "component_id": {
+      "type": "string",
+      "description": "Structural or routable component ID.",
+      "pattern": "^(sc|rc)(0|[1-9][0-9]*)$"
+    },
+    "rule_id": {
+      "type": "string",
+      "description": "Blocked-road rule ID: index in the reference CLOSED or NOENTRY list.",
+      "pattern": "^(closed|noentry)_(0|[1-9][0-9]*)$"
+    },
+    "point": {
+      "type": "array",
+      "description": "Planar point [x, z] in metres; z increases southwards.",
+      "prefixItems": [
+        {
+          "type": "number",
+          "description": "Coordinate in metres."
+        },
+        {
+          "type": "number",
+          "description": "Coordinate in metres."
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "bbox": {
+      "type": "array",
+      "description": "Bounding box [min_x, min_z, max_x, max_z] in metres.",
+      "prefixItems": [
+        {
+          "type": "number",
+          "description": "Coordinate in metres."
+        },
+        {
+          "type": "number",
+          "description": "Coordinate in metres."
+        },
+        {
+          "type": "number",
+          "description": "Coordinate in metres."
+        },
+        {
+          "type": "number",
+          "description": "Coordinate in metres."
+        }
+      ],
+      "minItems": 4,
+      "maxItems": 4
+    }
+  }
+}

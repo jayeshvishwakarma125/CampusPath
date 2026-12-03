@@ -399,6 +399,11 @@ PROTECTED_DIRS = [ORIG_DIR, REF_DIR]
 # Step C/D/E locations that must still contain only their Step A placeholders
 STEP_CDE_DIRS = ["contracts/schemas", "tests/oracle", "tests/fixtures", "data/processed",
                  "preprocessing/campuspath_prep"]
+# Accepted Step C deliverables that may exist in those directories (everything else is still rejected).
+STEP_C_ALLOWED = {
+    "contracts/schemas": lambda p: p.is_file() and p.name.endswith(".schema.json"),
+    "tests/fixtures": lambda p: p.is_dir() and p.name == "contracts",
+}
 
 
 def results_hash():
@@ -512,8 +517,11 @@ def step_b():
 
     # ---- no Step C/D/E work leaked in
     for d in STEP_CDE_DIRS:
-        extra = [p.name for p in (ROOT / d).iterdir() if p.name != ".gitkeep"] if (ROOT / d).is_dir() else ["<missing dir>"]
-        r.check("no Step C/D/E files yet in " + d, not extra, extra)
+        allowed = STEP_C_ALLOWED.get(d, lambda p: False)
+        extra = ([p.name for p in (ROOT / d).iterdir() if p.name != ".gitkeep" and not allowed(p)]
+                 if (ROOT / d).is_dir() else ["<missing dir>"])
+        label = "accepted Step C deliverables allowed" if d in STEP_C_ALLOWED else "nothing allowed"
+        r.check("no premature Step D/E/F files in %s (%s)" % (d, label), not extra, extra)
     cjs = [str(p) for p in ROOT.rglob("*.cjs") if "reference" not in p.parts and "iitk-3d-map-main" not in p.parts]
     r.check("no Node scripts (*.cjs, package.json) created", not cjs and not (ROOT / "package.json").exists(), cjs)
     for d in ("engine", "frontend"):
@@ -538,6 +546,82 @@ def step_b():
     return r
 
 
+CONTRACTS_DIR = ROOT / "contracts"
+CONTRACT_SCHEMAS = ["common", "node", "edge", "location", "default_blocked_edges", "graph_statistics",
+                    "preprocessing_report", "route_request", "route_response", "algorithm_event", "api_envelope"]
+CONTRACT_FIXTURES = ROOT / "tests" / "fixtures" / "contracts"
+
+
+def step_c():
+    """Cheap Step C checks: protected data, schemas parse, fixtures validate, docs tables current."""
+    import json
+    r = Results()
+    print("Python  :", sys.version.split()[0])
+    meta, sections = parse_checksums()
+    manifest = parse_tree_manifest()
+    ofiles = folder_files(ORIG_DIR)
+    r.check("protected: ZIP SHA-256 equals CHECKSUMS.txt",
+            sections["zip"]["iitk-3d-map-main.zip"] == sha256_file(ZIP_PATH))
+    r.check("protected: original tree equals checksums/original_tree.sha256",
+            {"iitk-3d-map-main/" + k: v[0] for k, v in ofiles.items()} == manifest)
+    r.check("protected: reference copy identical to original tree", folder_files(REF_DIR) == ofiles)
+    r.check("protected: data/original/campus.json equals CHECKSUMS.txt",
+            sha256_file(DATA_ORIG) == sections["campus_json_copy"]["data/original/campus.json"])
+
+    # schemas parse
+    for name in CONTRACT_SCHEMAS:
+        p = CONTRACTS_DIR / "schemas" / (name + ".schema.json")
+        try:
+            doc = json.loads(p.read_text(encoding="utf-8"))
+            r.check("schema parses (draft 2020-12): " + name,
+                    doc.get("$schema") == "https://json-schema.org/draft/2020-12/schema")
+        except (OSError, ValueError) as exc:
+            r.check("schema parses: " + name, False, str(exc))
+    sys.path.insert(0, str(CONTRACTS_DIR))
+    try:
+        import validator
+        import render_field_tables
+    finally:
+        sys.path.pop(0)
+
+    # fixtures
+    valid = sorted((CONTRACT_FIXTURES / "valid").glob("*.json"))
+    r.check("valid fixtures present for every file contract",
+            {p.stem for p in valid} >= set(CONTRACT_SCHEMAS) - {"common"})
+    for p in valid:
+        schema = "api_envelope" if p.stem == "api_envelope_success" else p.stem
+        errs = validator.validate(json.loads(p.read_text(encoding="utf-8")), schema)
+        r.check("valid fixture validates: " + p.name, not errs, errs[:2])
+    invalid = sorted((CONTRACT_FIXTURES / "invalid").glob("*.json"))
+    r.check("invalid fixtures present (>= 8)", len(invalid) >= 8, len(invalid))
+    for p in invalid:
+        errs = validator.validate(json.loads(p.read_text(encoding="utf-8")), p.stem.split("__")[0])
+        r.check("invalid fixture rejected: " + p.name, bool(errs))
+
+    # docs and types
+    doc = ROOT / "docs" / "contracts.md"
+    text = doc.read_text(encoding="utf-8") if doc.is_file() else ""
+    r.check("docs/contracts.md field tables are current", bool(text) and render_field_tables.updated_doc(text) == text)
+    r.check("contracts/campuspath.d.ts exists", (CONTRACTS_DIR / "campuspath.d.ts").is_file())
+
+    # scope and git
+    for d in ("tests/oracle", "data/processed", "preprocessing/campuspath_prep"):
+        extra = [p.name for p in (ROOT / d).iterdir() if p.name != ".gitkeep"]
+        r.check("no Step D/E files yet in " + d, not extra, extra)
+    for d in ("engine", "frontend"):
+        names = sorted(p.name for p in (ROOT / d).iterdir())
+        r.check("%s/ still only the placeholder README" % d, names == ["README.md"], names)
+    rc, staged = git("diff", "--cached", "--name-only")
+    r.check("nothing staged", staged == "", staged)
+    rc, mod = git("diff", "--name-only")
+    unexpected = sorted(set(mod.splitlines()) - ALLOWED_MODIFIED)
+    r.check("no tracked file modified (except allowed: %s)" % sorted(ALLOWED_MODIFIED), not unexpected, unexpected)
+    rc, _ = git("merge-base", "--is-ancestor", meta.get("initial_commit", ""), "HEAD")
+    r.check("initial commit is an ancestor of HEAD", rc == 0)
+    print_summary(r)
+    return r
+
+
 def print_summary(r):
     print("\nSummary: %d passed, %d failed, %d skipped (total %d)"
           % (r.passed, r.failed, r.skipped, r.passed + r.failed + r.skipped))
@@ -546,7 +630,7 @@ def print_summary(r):
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--step", choices=list("AB"), help="run verification for a step")
+    ap.add_argument("--step", choices=list("ABC"), help="run verification for a step")
     ap.add_argument("--write-baseline", action="store_true",
                     help="create checksums/original_tree.sha256 and CHECKSUMS.txt once")
     ap.add_argument("--force", action="store_true", help="allow --write-baseline to overwrite")
@@ -557,6 +641,8 @@ def main():
         return 1 if step_a().failed else 0
     if args.step == "B":
         return 1 if step_b().failed else 0
+    if args.step == "C":
+        return 1 if step_c().failed else 0
     ap.print_help()
     return 2
 

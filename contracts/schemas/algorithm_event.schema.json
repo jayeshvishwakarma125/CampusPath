@@ -1,0 +1,205 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "algorithm_event.schema.json",
+  "title": "Algorithm events",
+  "description": "Events in emission order.",
+  "type": "array",
+  "items": {
+    "$ref": "#/$defs/event",
+    "description": "One event."
+  },
+  "$defs": {
+    "event": {
+      "description": "One compact event.",
+      "oneOf": [
+        {
+          "type": "array",
+          "description": "[push, node_id, cost]: node inserted into the heap.",
+          "prefixItems": [
+            {
+              "const": "push",
+              "description": "Event code."
+            },
+            {
+              "$ref": "common.schema.json#/$defs/node_id"
+            },
+            {
+              "type": "number",
+              "description": "Cost in the request cost model."
+            }
+          ],
+          "minItems": 3,
+          "maxItems": 3
+        },
+        {
+          "type": "array",
+          "description": "[pop, node_id, cost]: heap minimum extracted.",
+          "prefixItems": [
+            {
+              "const": "pop",
+              "description": "Event code."
+            },
+            {
+              "$ref": "common.schema.json#/$defs/node_id"
+            },
+            {
+              "type": "number",
+              "description": "Cost in the request cost model."
+            }
+          ],
+          "minItems": 3,
+          "maxItems": 3
+        },
+        {
+          "type": "array",
+          "description": "[examine, edge_id, from_node, to_node]: edge looked at.",
+          "prefixItems": [
+            {
+              "const": "examine",
+              "description": "Event code."
+            },
+            {
+              "$ref": "common.schema.json#/$defs/edge_id"
+            },
+            {
+              "$ref": "common.schema.json#/$defs/node_id"
+            },
+            {
+              "$ref": "common.schema.json#/$defs/node_id"
+            }
+          ],
+          "minItems": 4,
+          "maxItems": 4
+        },
+        {
+          "type": "array",
+          "description": "[relax, edge_id, to_node, new_cost, parent_node]: distance improved.",
+          "prefixItems": [
+            {
+              "const": "relax",
+              "description": "Event code."
+            },
+            {
+              "$ref": "common.schema.json#/$defs/edge_id"
+            },
+            {
+              "$ref": "common.schema.json#/$defs/node_id"
+            },
+            {
+              "type": "number",
+              "description": "Cost in the request cost model."
+            },
+            {
+              "$ref": "common.schema.json#/$defs/node_id"
+            }
+          ],
+          "minItems": 5,
+          "maxItems": 5
+        },
+        {
+          "type": "array",
+          "description": "[settle, node_id, cost]: node finalised.",
+          "prefixItems": [
+            {
+              "const": "settle",
+              "description": "Event code."
+            },
+            {
+              "$ref": "common.schema.json#/$defs/node_id"
+            },
+            {
+              "type": "number",
+              "description": "Cost in the request cost model."
+            }
+          ],
+          "minItems": 3,
+          "maxItems": 3
+        },
+        {
+          "type": "array",
+          "description": "[reach, node_id]: destination reached.",
+          "prefixItems": [
+            {
+              "const": "reach",
+              "description": "Event code."
+            },
+            {
+              "$ref": "common.schema.json#/$defs/node_id"
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        {
+          "type": "array",
+          "description": "[path, [node_ids]]: reconstructed path.",
+          "prefixItems": [
+            {
+              "const": "path",
+              "description": "Event code."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "common.schema.json#/$defs/node_id"
+              },
+              "description": "Path nodes."
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        {
+          "type": "array",
+          "description": "[level, depth]: BFS level reached.",
+          "prefixItems": [
+            {
+              "const": "level",
+              "description": "Event code."
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Depth."
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        {
+          "type": "array",
+          "description": "[comp, component_id, node_id]: node assigned to a component.",
+          "prefixItems": [
+            {
+              "const": "comp",
+              "description": "Event code."
+            },
+            {
+              "$ref": "common.schema.json#/$defs/component_id"
+            },
+            {
+              "$ref": "common.schema.json#/$defs/node_id"
+            }
+          ],
+          "minItems": 3,
+          "maxItems": 3
+        },
+        {
+          "type": "array",
+          "description": "[bridge, edge_id]: edge identified as a bridge.",
+          "prefixItems": [
+            {
+              "const": "bridge",
+              "description": "Event code."
+            },
+            {
+              "$ref": "common.schema.json#/$defs/edge_id"
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "default_blocked_edges.schema.json",
+  "title": "default_blocked_edges.json",
+  "description": "Default blocked edges file.",
+  "type": "object",
+  "properties": {
+    "contract_version": {
+      "$ref": "common.schema.json#/$defs/contract_version",
+      "description": "Contract version; always 1.0.0."
+    },
+    "dataset_sha256": {
+      "$ref": "common.schema.json#/$defs/sha256",
+      "description": "campus.json SHA-256 for which edge IDs are valid."
+    },
+    "rules": {
+      "type": "array",
+      "description": "Reference rules, verbatim, in id order.",
+      "items": {
+        "$ref": "#/$defs/rule",
+        "description": "One rule."
+      }
+    },
+    "blocked_edges": {
+      "type": "array",
+      "description": "Blocked edges sorted by edge_id.",
+      "items": {
+        "$ref": "#/$defs/blocked_edge",
+        "description": "One blocked edge."
+      }
+    }
+  },
+  "required": [
+    "contract_version",
+    "dataset_sha256",
+    "rules",
+    "blocked_edges"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "rule": {
+      "type": "object",
+      "description": "A reference CLOSED polyline or NOENTRY line.",
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/rule_id",
+          "description": "Rule ID."
+        },
+        "type": {
+          "type": "string",
+          "description": "Reference list.",
+          "enum": [
+            "closed",
+            "noentry"
+          ]
+        },
+        "index": {
+          "type": "integer",
+          "description": "Index in the reference list.",
+          "minimum": 0
+        },
+        "polyline": {
+          "type": "array",
+          "description": "Flat [x,z,...] copied verbatim from the reference.",
+          "items": {
+            "type": "number",
+            "description": "Coordinate."
+          },
+          "minItems": 4
+        },
+        "description": {
+          "type": "string",
+          "description": "Reference source comment, verbatim."
+        },
+        "edge_count": {
+          "type": "integer",
+          "description": "Edges blocked by this rule; 0 is valid.",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "index",
+        "polyline",
+        "description",
+        "edge_count"
+      ],
+      "additionalProperties": false
+    },
+    "blocked_edge": {
+      "type": "object",
+      "description": "A default-blocked edge.",
+      "properties": {
+        "edge_id": {
+          "$ref": "common.schema.json#/$defs/edge_id",
+          "description": "Blocked edge."
+        },
+        "blocked_reason": {
+          "$ref": "edge.schema.json#/$defs/blocked_reason",
+          "description": "Same object as on the edge."
+        }
+      },
+      "required": [
+        "edge_id",
+        "blocked_reason"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

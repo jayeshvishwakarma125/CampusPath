@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "node.schema.json",
+  "title": "nodes.json",
+  "description": "Nodes file.",
+  "type": "object",
+  "properties": {
+    "contract_version": {
+      "$ref": "common.schema.json#/$defs/contract_version",
+      "description": "Contract version; always 1.0.0."
+    },
+    "nodes": {
+      "type": "array",
+      "description": "Nodes sorted by id.",
+      "items": {
+        "$ref": "#/$defs/node",
+        "description": "One node."
+      }
+    }
+  },
+  "required": [
+    "contract_version",
+    "nodes"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "node": {
+      "type": "object",
+      "description": "A graph node (road-network point).",
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/node_id",
+          "description": "Stable node ID derived from coordinates."
+        },
+        "x": {
+          "type": "number",
+          "description": "x in metres (first coordinate that created the key)."
+        },
+        "z": {
+          "type": "number",
+          "description": "z in metres, increasing southwards."
+        },
+        "structural_component_id": {
+          "$ref": "common.schema.json#/$defs/structural_component_id",
+          "description": "Component over all eligible edges incl. default-blocked."
+        },
+        "routable_component_id": {
+          "$ref": "common.schema.json#/$defs/routable_component_id",
+          "description": "Component over unblocked edges only; never null."
+        },
+        "degree_structural": {
+          "type": "integer",
+          "description": "Incident edges incl. default-blocked; parallel edges counted.",
+          "minimum": 0
+        },
+        "degree_routable": {
+          "type": "integer",
+          "description": "Incident unblocked edges; parallel edges counted.",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "id",
+        "x",
+        "z",
+        "structural_component_id",
+        "routable_component_id",
+        "degree_structural",
+        "degree_routable"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

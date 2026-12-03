@@ -1,0 +1,24 @@
+{
+  "from": {
+    "location_id": "loc_place_0",
+    "point": [
+      0.0,
+      0.0
+    ]
+  },
+  "to": {
+    "location_id": "loc_building_0"
+  },
+  "algorithm": "dijkstra",
+  "cost_model": "time",
+  "use_default_blocked": true,
+  "blocked_edge_ids": [],
+  "options": {
+    "avoid_steps": false,
+    "max_snap_distance_m": null,
+    "trace": {
+      "enabled": true,
+      "max_events": 14
+    }
+  }
+}

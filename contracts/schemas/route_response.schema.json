@@ -1,0 +1,294 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "route_response.schema.json",
+  "title": "Route response",
+  "description": "Route response data.",
+  "$ref": "#/$defs/response",
+  "$defs": {
+    "response": {
+      "type": "object",
+      "description": "Route response data.",
+      "properties": {
+        "request_echo": {
+          "$ref": "route_request.schema.json",
+          "description": "The request as received."
+        },
+        "route": {
+          "$ref": "#/$defs/route",
+          "description": "The route."
+        },
+        "stats": {
+          "$ref": "#/$defs/stats",
+          "description": "Run statistics."
+        },
+        "events": {
+          "description": "Trace events; null when tracing is off.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "algorithm_event.schema.json"
+            }
+          ]
+        }
+      },
+      "required": [
+        "request_echo",
+        "route",
+        "stats",
+        "events"
+      ],
+      "additionalProperties": false
+    },
+    "route": {
+      "type": "object",
+      "description": "A computed route.",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/route_endpoint",
+          "description": "Start endpoint."
+        },
+        "to": {
+          "$ref": "#/$defs/route_endpoint",
+          "description": "End endpoint."
+        },
+        "node_ids": {
+          "type": "array",
+          "description": "Graph nodes passed, in order.",
+          "items": {
+            "$ref": "common.schema.json#/$defs/node_id",
+            "description": "Node."
+          }
+        },
+        "edge_ids": {
+          "type": "array",
+          "description": "Edges used, in order.",
+          "items": {
+            "$ref": "common.schema.json#/$defs/edge_id",
+            "description": "Edge."
+          }
+        },
+        "segments": {
+          "type": "array",
+          "description": "Edge pieces, in order.",
+          "items": {
+            "$ref": "#/$defs/segment",
+            "description": "Segment."
+          }
+        },
+        "geometry": {
+          "type": "array",
+          "description": "Network polyline from start snap point to end snap point.",
+          "items": {
+            "$ref": "common.schema.json#/$defs/point",
+            "description": "Vertex."
+          },
+          "minItems": 2
+        },
+        "network_distance_m": {
+          "type": "number",
+          "description": "Sum of segment lengths, metres.",
+          "minimum": 0
+        },
+        "access_distance_m": {
+          "type": "number",
+          "description": "Sum of the two connector distances, metres.",
+          "minimum": 0
+        },
+        "total_distance_m": {
+          "type": "number",
+          "description": "network + access distance, metres.",
+          "minimum": 0
+        },
+        "network_time_s": {
+          "type": "number",
+          "description": "Sum of segment times, seconds.",
+          "minimum": 0
+        },
+        "access_time_s": {
+          "type": "number",
+          "description": "access_distance_m / 1.3, seconds.",
+          "minimum": 0
+        },
+        "total_time_s": {
+          "type": "number",
+          "description": "network + access time, seconds.",
+          "minimum": 0
+        },
+        "cost_value": {
+          "type": "number",
+          "description": "Network cost minimised (network_time_s or network_distance_m).",
+          "minimum": 0
+        },
+        "cost_model": {
+          "type": "string",
+          "description": "Cost model used.",
+          "enum": [
+            "time",
+            "distance"
+          ]
+        },
+        "time_basis": {
+          "type": "string",
+          "description": "Times are estimates from reference speeds.",
+          "const": "reference_walk_speeds_unmeasured"
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "node_ids",
+        "edge_ids",
+        "segments",
+        "geometry",
+        "network_distance_m",
+        "access_distance_m",
+        "total_distance_m",
+        "network_time_s",
+        "access_time_s",
+        "total_time_s",
+        "cost_value",
+        "cost_model",
+        "time_basis"
+      ],
+      "additionalProperties": false
+    },
+    "route_endpoint": {
+      "type": "object",
+      "description": "Snapped route endpoint.",
+      "properties": {
+        "location_id": {
+          "description": "Location; null for a point request.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "common.schema.json#/$defs/location_id"
+            }
+          ]
+        },
+        "query_point": {
+          "$ref": "common.schema.json#/$defs/point",
+          "description": "Point that was snapped."
+        },
+        "edge_id": {
+          "$ref": "common.schema.json#/$defs/edge_id",
+          "description": "Snapped edge."
+        },
+        "t": {
+          "type": "number",
+          "description": "Position on the edge.",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "snap_point": {
+          "$ref": "common.schema.json#/$defs/point",
+          "description": "Snapped point."
+        },
+        "access_distance_m": {
+          "type": "number",
+          "description": "Connector distance, metres.",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "location_id",
+        "query_point",
+        "edge_id",
+        "t",
+        "snap_point",
+        "access_distance_m"
+      ],
+      "additionalProperties": false
+    },
+    "segment": {
+      "type": "object",
+      "description": "Part of one edge.",
+      "properties": {
+        "edge_id": {
+          "$ref": "common.schema.json#/$defs/edge_id",
+          "description": "Edge."
+        },
+        "t_start": {
+          "type": "number",
+          "description": "Start position on the edge.",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "t_end": {
+          "type": "number",
+          "description": "End position on the edge.",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "length_m": {
+          "type": "number",
+          "description": "|t_end - t_start| * edge length, metres.",
+          "minimum": 0
+        },
+        "walk_time_s": {
+          "type": "number",
+          "description": "length_m / edge speed, seconds.",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "edge_id",
+        "t_start",
+        "t_end",
+        "length_m",
+        "walk_time_s"
+      ],
+      "additionalProperties": false
+    },
+    "stats": {
+      "type": "object",
+      "description": "Run statistics.",
+      "properties": {
+        "algorithm": {
+          "type": "string",
+          "description": "Algorithm.",
+          "enum": [
+            "dijkstra",
+            "astar"
+          ]
+        },
+        "nodes_expanded": {
+          "type": "integer",
+          "description": "Nodes settled.",
+          "minimum": 0
+        },
+        "edges_examined": {
+          "type": "integer",
+          "description": "Edges examined.",
+          "minimum": 0
+        },
+        "heap_pushes": {
+          "type": "integer",
+          "description": "Heap insertions.",
+          "minimum": 0
+        },
+        "runtime_us": {
+          "type": "integer",
+          "description": "Engine runtime, microseconds.",
+          "minimum": 0
+        },
+        "events_truncated": {
+          "type": "boolean",
+          "description": "True when events stopped at max_events."
+        }
+      },
+      "required": [
+        "algorithm",
+        "nodes_expanded",
+        "edges_examined",
+        "heap_pushes",
+        "runtime_us",
+        "events_truncated"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

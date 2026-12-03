@@ -1,0 +1,186 @@
+{
+  "request_echo": {
+    "from": {
+      "location_id": "loc_place_0"
+    },
+    "to": {
+      "location_id": "loc_building_0"
+    },
+    "algorithm": "dijkstra",
+    "cost_model": "time",
+    "use_default_blocked": true,
+    "blocked_edge_ids": [],
+    "options": {
+      "avoid_steps": false,
+      "max_snap_distance_m": null,
+      "trace": {
+        "enabled": true,
+        "max_events": 14
+      }
+    }
+  },
+  "route": {
+    "from": {
+      "location_id": "loc_place_0",
+      "query_point": [
+        -880.0,
+        620.0
+      ],
+      "edge_id": "e_102_0",
+      "t": 0.5,
+      "snap_point": [
+        -880.0,
+        600.0
+      ],
+      "access_distance_m": 20.0
+    },
+    "to": {
+      "location_id": "loc_building_0",
+      "query_point": [
+        -855.0,
+        565.0
+      ],
+      "edge_id": "e_103_0",
+      "t": 0.875,
+      "snap_point": [
+        -850.0,
+        565.0
+      ],
+      "access_distance_m": 5.0
+    },
+    "node_ids": [
+      "n_-8500_6000"
+    ],
+    "edge_ids": [
+      "e_102_0",
+      "e_103_0"
+    ],
+    "segments": [
+      {
+        "edge_id": "e_102_0",
+        "t_start": 0.5,
+        "t_end": 1.0,
+        "length_m": 30.0,
+        "walk_time_s": 23.077
+      },
+      {
+        "edge_id": "e_103_0",
+        "t_start": 0.0,
+        "t_end": 0.875,
+        "length_m": 35.0,
+        "walk_time_s": 63.636
+      }
+    ],
+    "geometry": [
+      [
+        -880.0,
+        600.0
+      ],
+      [
+        -850.0,
+        600.0
+      ],
+      [
+        -850.0,
+        565.0
+      ]
+    ],
+    "network_distance_m": 65.0,
+    "access_distance_m": 25.0,
+    "total_distance_m": 90.0,
+    "network_time_s": 86.713,
+    "access_time_s": 19.231,
+    "total_time_s": 105.944,
+    "cost_value": 86.713,
+    "cost_model": "time",
+    "time_basis": "reference_walk_speeds_unmeasured"
+  },
+  "stats": {
+    "algorithm": "dijkstra",
+    "nodes_expanded": 5,
+    "edges_examined": 8,
+    "heap_pushes": 5,
+    "runtime_us": 42,
+    "events_truncated": true
+  },
+  "events": [
+    [
+      "push",
+      "n_-9100_6000",
+      23.077
+    ],
+    [
+      "push",
+      "n_-8500_6000",
+      23.077
+    ],
+    [
+      "pop",
+      "n_-9100_6000",
+      23.077
+    ],
+    [
+      "settle",
+      "n_-9100_6000",
+      23.077
+    ],
+    [
+      "examine",
+      "e_101_0",
+      "n_-9100_6000",
+      "n_-9100_6750"
+    ],
+    [
+      "relax",
+      "e_101_0",
+      "n_-9100_6750",
+      80.769,
+      "n_-9100_6000"
+    ],
+    [
+      "push",
+      "n_-9100_6750",
+      80.769
+    ],
+    [
+      "examine",
+      "e_102_0",
+      "n_-9100_6000",
+      "n_-8500_6000"
+    ],
+    [
+      "pop",
+      "n_-8500_6000",
+      23.077
+    ],
+    [
+      "settle",
+      "n_-8500_6000",
+      23.077
+    ],
+    [
+      "examine",
+      "e_102_0",
+      "n_-8500_6000",
+      "n_-9100_6000"
+    ],
+    [
+      "examine",
+      "e_102_1",
+      "n_-8500_6000",
+      "n_-8000_6000"
+    ],
+    [
+      "relax",
+      "e_102_1",
+      "n_-8000_6000",
+      66.555,
+      "n_-8500_6000"
+    ],
+    [
+      "push",
+      "n_-8000_6000",
+      66.555
+    ]
+  ]
+}
