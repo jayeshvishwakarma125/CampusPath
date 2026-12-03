@@ -248,3 +248,52 @@ bundle runs, About themed with the motion control, omnibox list above the chips,
 `scripts/ui_smoke.mjs` (unchanged; outside the R0 scope): workspace + Lab phases 84/84. The full run stops at its old
 assertion "reduced motion shows the 2D poster" because R0 deliberately serves the calm 3D tier under reduced motion.
 That expectation needs updating when the script is in scope. `api_ui_calls.mjs` 47/47; `python -m unittest` 89 OK.
+
+## R1: navigation map
+
+**Shared renderer.** `src/map/base.ts` `drawBase(ctx, camera, palette, opts)` draws only the static geography: ground,
+areas (other/green/water), a decorative 2 × 3 px building shadow, building fills with category tints (mix 0.28 dark /
+0.35 light, via `building.location_id → category`), a north-west edge highlight, 1 px building edges, road casings, then
+fills (tier 3 → 1), dashed steps `[2,2]` and corridors `[5,3]`, and optional closed roads. That is 8 road strokes, all
+batched Path2D. Every `MapView` (workspace, Lab main canvas, Lab compare canvases) renders it into an offscreen cache with a
+20% margin, scales and translates the cache during gestures, and rebuilds when the camera settles (120 ms) or when the
+theme, closed-roads setting, Lab dimming or tints change. Overlays stay in `MapView`: selection/hover, blocked
+hatching, trace, ghost + route + walker, step focus, markers, labels, pins, tooltips. The relief is decorative and
+implies no building height.
+
+**Road tiers (real data).** No trunk/secondary/tertiary edge carries a name, so tier 1 = those major vehicular types
+(269 edges) plus every vehicular edge of a named road whose named length is ≥ 1 km: 6th Avenue (3.0 km), IIT Kanpur Main
+Road (1.75 km), 4th Avenue (1.6 km). The 1.38 km "IITK Academic Area Corridors" is a footway and stays tier 3. Tier 2 =
+residential, unclassified, service, living_street, track. Tier 3 = footway, cycleway, path. Steps (35) and corridors
+(52) are separate. Widths: 7 / 4.5 / 2 m clamped to 2.5–12 / 1.6–8 / 1–3.5 px; casings +2 / +2 / +1 px. Band-B road
+names use each tier-1 name's longest straight pathway (chord ≥ 95% of its length: 282 / 184 / 209 m), since single edges
+(≤ 241 m) rarely reach 120 px in band B.
+
+**Labels.** Bands A < 0.35 ≤ B < 0.9 ≤ C ≤ 2.5 < D px/m. A: ≤ 12 landmark labels, 28 px separation, no ordinary markers.
+B: ≤ 40 labels, tier-1 road names, 14 px markers (place-kind locations). C/D: ≤ 120 labels incl. unlinked named
+buildings, 16 px markers. Instrument Serif italic 13 / 14 px with a 3 px ground-colour halo. Priority = category weight ×
+(1 + log1p(footprint area / 50)). Placement is greedy, deterministic (forced selection first, then priority, then id)
+and also avoids UI panels and other markers. With a category filter, other markers drop to 15% opacity; buildings are
+not re-tinted.
+
+**Camera.** Cursor-centred wheel zoom settling over 160 ms; pan inertia (τ ≈ 325 ms, stops below 4 px/s); double-click
+×2; pinch; `+`/`−` and arrow keys (not while typing, not in the Lab where arrows step events); scale clamped to
+0.8 × campus-fit … 12 px/m. `src/map/fit.ts` `fitBounds(bounds, viewport, occluders)` frames the campus core (building
+rings + location anchors, no roads or outskirts). Every occluder overlapping the free area is cut from one side; all
+combinations are tried and the largest scale wins. 24 px padding, 480 ms `easeTravel`, instant with reduced motion.
+Occluders are the measured DOM rectangles (Home, omnibox, chips, controls, scale bar, ticket, place card, phone sheet,
+Lab panels). Programmatic fits wait two frames so a newly grown panel is measured first. On phones the controls form one
+row under the chips, so the map keeps its full width.
+
+**Scale bar** above the ticket (hidden on phones): the brief's 50/100/200/500 m leave gaps (e.g. 0.7–0.8 px/m), so the
+lengths are 10, 15, 20, 30, 50, 75, 100, 150, 200, 300, 500, 700, 1000 m. Every scale from 0.08 to 12 px/m gets an
+80–140 px bar (unit-tested), labelled "map metres, not surveyed".
+
+**Verification.** `npm test` 43/43 (adds road tiers on real data, widths, bands, scale bar, label collisions, real
+category counts = 375, `fitBounds` at 1440/1920/390 with ≥ 85% fill and no overlap, palette thresholds). R1 browser harness
+(headless Chrome, outside the repo; 1440×900, 1920×1080, 390×844 × dark/light) 80/80: core fill 0.88–0.94 of the free
+area, no panel over the campus core, band A 12 landmarks and 0 markers, band B road names where eligible and ≤ 40
+labels, detail band after selection, hit-testing selects Kelkar (mouse and touch), cursor-centred wheel zoom (Δ < 0.5 m),
+fitted route clear of every panel, ticket contents, scale bar, 44 px controls with 8 px gaps, one 36 px chip row summing
+to 375, no overflow, no console errors. Pan probe (SwiftShader): 59 cache blits / 1 rebuild, median frame 16.7 ms. R0
+harness 23/23, `ui_smoke --phase ws` 84/84, API 47/47, contrast 58/58, Python 89 OK.

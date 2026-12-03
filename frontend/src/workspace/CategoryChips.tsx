@@ -3,12 +3,14 @@ import { motion } from "framer-motion";
 import type { LocationSummary, LocationsResponse } from "../api";
 import { CategoryGlyph, Icon } from "../design/icons";
 import { CATEGORY_LABEL, type CategoryKey } from "../design/palette";
+import { categoryCounts } from "../map/labels";
 
 /** Chips for the categories present in the data, with their real counts. */
 export function CategoryChips({ locations, active, onChange }: { locations: LocationsResponse; active: Set<string>; onChange(s: Set<string>): void }) {
   const counts = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const l of locations.locations) m.set(l.category, (m.get(l.category) ?? 0) + 1);
+    const m = categoryCounts(locations.locations);
+    const sum = [...m.values()].reduce((a, b) => a + b, 0);
+    if (sum !== locations.locations.length) console.error(`[map] category counts ${sum} ≠ locations ${locations.locations.length}`);
     return m;
   }, [locations]);
   const cats = locations.categories.filter((c) => counts.get(c));
@@ -21,9 +23,16 @@ export function CategoryChips({ locations, active, onChange }: { locations: Loca
   return (
     <div className="ws-chips" role="group" aria-label="Filter by category">
       {cats.map((c) => (
-        <button key={c} className={"ws-chip" + (active.has(c) ? " on" : "")} aria-pressed={active.has(c)} onClick={() => toggle(c)}>
-          <CategoryGlyph category={c} size={13} />
-          {CATEGORY_LABEL[c as CategoryKey] ?? c}
+        <button
+          key={c}
+          className={"ws-chip" + (active.has(c) ? " on" : "")}
+          aria-pressed={active.has(c)}
+          aria-label={`${CATEGORY_LABEL[c as CategoryKey] ?? c}, ${counts.get(c)} places`}
+          onClick={() => toggle(c)}
+          style={{ ["--chip" as string]: `var(--cat-${c})` }}
+        >
+          <CategoryGlyph category={c} size={14} />
+          <span className="ws-chip-name">{CATEGORY_LABEL[c as CategoryKey] ?? c}</span>
           <span className="ws-chip-count t-num">{counts.get(c)}</span>
         </button>
       ))}

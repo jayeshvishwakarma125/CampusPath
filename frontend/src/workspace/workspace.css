@@ -215,3 +215,46 @@ button.tk-step:hover { background: var(--border); }
 @media (prefers-reduced-motion: reduce) {
   .ws-sheet { transition: none; }
 }
+
+
+/* ---------------- R1 map workspace ---------------- */
+.ws-omni-wrap { width: min(900px, calc(100% - 380px)); align-items: center; }
+.ws-omni { width: min(560px, 100%); }
+.ws-chips { flex-wrap: nowrap; overflow-x: auto; justify-content: safe center; max-width: 100%; scrollbar-width: none; padding: 2px; }
+.ws-chips::-webkit-scrollbar { display: none; }
+.ws-chip { flex: none; height: 36px; padding: 0 12px; gap: 7px; }
+.ws-chip.on { background: color-mix(in srgb, var(--chip) 18%, var(--surface)); color: var(--text); border: 1px solid var(--chip); }
+.ws-chip-count { opacity: 0.7; }
+@media (max-width: 1100px) {
+  .ws-chip-name { display: none; }
+  .ws-chip { padding: 0 10px; }
+}
+.ws-controls { gap: 8px; }
+.ws-ctl { width: 44px; height: 44px; }
+.ws-slot-left { flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 8px; width: 400px; max-width: calc(100% - 32px); }
+.ws-slot-left .ticket { max-height: 56vh; }
+.ws-scale { pointer-events: auto; display: flex; flex-direction: column; gap: 4px; padding: 6px 10px 6px 8px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); backdrop-filter: blur(8px); }
+.ws-scale-bar { display: block; height: 6px; border: 1.5px solid var(--text); border-top: 0; min-width: 20px; }
+.ws-scale-text { font: 500 11px var(--font-num); color: var(--text-2); white-space: nowrap; }
+.tk-split { grid-template-columns: 1fr 1fr; column-gap: 16px; row-gap: 6px; font-family: var(--font-num); }
+.tk-split > div { flex-direction: column; gap: 0; }
+.tk-split dt { font: 500 11px var(--font-ui); letter-spacing: 0.04em; text-transform: uppercase; }
+.tk-split dd { text-align: left; font-size: 14px; }
+.tk-steps-wrap summary { cursor: pointer; color: var(--text-2); padding: 6px 0; list-style: none; }
+.tk-steps-wrap summary::before { content: "▸ "; }
+.tk-steps-wrap[open] summary::before { content: "▾ "; }
+@media (max-width: 760px) {
+  .ws-omni-wrap { width: auto; }
+  .ws-omni { width: 100%; }
+  .ws-scale { display: none; }
+  .ws-slot-left { width: auto; max-width: none; }
+  .ws-slot-left .ticket { max-height: none; }
+  .ws-sheet.sheet-peek { height: 96px; }
+  .ws-sheet.sheet-half { height: 50vh; height: 50dvh; }
+  .ws-sheet.sheet-full { height: 88vh; height: 88dvh; }
+  .ws-ctl { width: 44px; height: 44px; }
+}
+@media (max-width: 760px) {
+  /* phone: controls as one row under the chips, so the map keeps its full width */
+  .ws-controls { top: 112px; left: 8px; right: 8px; transform: none; flex-direction: row; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+}

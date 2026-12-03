@@ -1,6 +1,7 @@
 // Indexes the /api/map payload for drawing and hit-testing. No routing or graph logic lives here:
 // it only stores geometry the server sent and answers "what is under the cursor".
 import type { EdgeId, LocationSummary, MapGeometry, NodeId, Point } from "../api";
+import { namedLengths, roadTier } from "./roads.ts";
 
 export type RoadClass = "major" | "minor" | "foot";
 
@@ -101,6 +102,13 @@ export class World {
   readonly waterLayer = new Path2D();
   readonly otherAreaLayer = new Path2D();
   readonly buildingLayer = new Path2D();
+  /** R1 road hierarchy (default-blocked edges excluded; they live in closedLayer). */
+  readonly tierLayers = { t1: new Path2D(), t2: new Path2D(), t3: new Path2D(), steps: new Path2D(), corridor: new Path2D() };
+  readonly edgeTier: (1 | 2 | 3 | "steps" | "corridor")[] = [];
+  /** Tier-1 named roads: name → chord [x1, z1, x2, z2] of its longest straight pathway (along-road labels). */
+  readonly tier1Names = new Map<string, [number, number, number, number]>();
+  /** Bounds of building rings and location anchors (no roads, no outskirts); anchors added by includeAnchors(). */
+  coreBounds: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
   readonly buildings: BuildingInfo[] = [];
   readonly buildingByLocation = new Map<string, number>();
   private edgeGrid = new Grid(40);
@@ -137,6 +145,34 @@ export class World {
       }
       this.edgeGrid.insertBox(i, Math.min(x1, x2), Math.min(z1, z2), Math.max(x1, x2), Math.max(z1, z2));
     });
+    // road hierarchy from real road_type values + named lengths (see roads.ts)
+    const lens = namedLengths(geo.edges.map((e) => ({ name: e[6], length: Math.hypot(e[3] - e[1], e[4] - e[2]) })));
+    const longest = new Map<string, number>();
+    geo.edges.forEach((e, i) => {
+      const tier = roadTier(e[5], e[6], (nm) => lens.get(nm) ?? 0);
+      this.edgeTier[i] = tier;
+      if (e[7]) return;
+      const layer = tier === 1 ? this.tierLayers.t1 : tier === 2 ? this.tierLayers.t2 : tier === 3 ? this.tierLayers.t3 : tier === "steps" ? this.tierLayers.steps : this.tierLayers.corridor;
+      layer.moveTo(e[1], e[2]);
+      layer.lineTo(e[3], e[4]);
+      if (tier === 1 && e[6]) longest.set(e[6], -1);
+    });
+    // longest straight run of each tier-1 name: pathways (edge chains between junctions) whose chord ≥ 95% of length
+    const byId = new Map(geo.edges.map((e) => [e[0], e]));
+    const bestLen = new Map<string, number>();
+    for (const pw of geo.pathways) {
+      if (!pw.name || !longest.has(pw.name) || !pw.edge_ids.length) continue;
+      const first = byId.get(pw.edge_ids[0]), last = byId.get(pw.edge_ids[pw.edge_ids.length - 1]);
+      if (!first || !last) continue;
+      // orient: the chain may start at either end of its first edge
+      const ends: [number, number, number, number][] = [
+        [first[1], first[2], last[3], last[4]], [first[3], first[4], last[1], last[2]], [first[1], first[2], last[1], last[2]], [first[3], first[4], last[3], last[4]],
+      ];
+      const chord = ends.reduce((a, c) => (Math.hypot(c[2] - c[0], c[3] - c[1]) > Math.hypot(a[2] - a[0], a[3] - a[1]) ? c : a));
+      const cl = Math.hypot(chord[2] - chord[0], chord[3] - chord[1]);
+      if (cl < 0.95 * pw.length_m) continue;
+      if (cl > (bestLen.get(pw.name) ?? 0)) { bestLen.set(pw.name, cl); this.tier1Names.set(pw.name, chord); }
+    }
     this.pathways = geo.pathways;
     geo.pathways.forEach((p, pi) => {
       this.pathwayIndex.set(p.id, pi);
@@ -161,6 +197,8 @@ export class World {
         }
       }
       if (!isFinite(x0)) return;
+      const cb = this.coreBounds;
+      this.coreBounds = [Math.min(cb[0], x0), Math.min(cb[1], z0), Math.max(cb[2], x1), Math.max(cb[3], z1)];
       const outer = b.rings[0] ?? [];
       let cx = 0, cz = 0, area = 0;
       for (let i = 0; i < outer.length; i += 2) {
@@ -178,6 +216,13 @@ export class World {
       if (b.location_id) this.buildingByLocation.set(b.location_id, idx);
       this.buildingGrid.insertBox(idx, x0, z0, x1, z1);
     });
+  }
+
+  /** Extend the core bounds with location anchors (called once locations are known). */
+  includeAnchors(anchors: Point[]) {
+    let [x0, z0, x1, z1] = this.coreBounds;
+    for (const [x, z] of anchors) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    this.coreBounds = [x0, z0, x1, z1];
   }
 
   edgeCoords(id: EdgeId): [number, number, number, number] | null {

@@ -133,7 +133,7 @@ export default function RouteTicket(p: Props) {
               <div><span className="tk-num t-num">{fmtDistance(r.total_distance_m)}</span><span className="ws-muted ws-small">total distance</span></div>
               <div><span className="tk-num t-num">{fmtMinutes(r.total_time_s)}</span><span className="ws-muted ws-small">walking time (estimate)</span></div>
             </div>
-            <dl className="ws-facts compact">
+            <dl className="ws-facts compact tk-split">
               <div><dt>On paths</dt><dd className="t-num">{fmtDistance(r.network_distance_m)}</dd></div>
               <div><dt>Access (to/from paths)</dt><dd className="t-num">{fmtDistance(r.access_distance_m)}</dd></div>
               <div><dt>Nodes explored</dt><dd className="t-num">{fmtInt(p.route.response.stats.nodes_expanded)}</dd></div>
@@ -144,9 +144,11 @@ export default function RouteTicket(p: Props) {
               .map((t, i) => <p key={i} className="ws-note">{t}</p>)}
             <p className="ws-fine">Times use reference walking speeds and are estimates. Not accessibility information.</p>
             <div className="ws-row ws-between tk-steps-head">
-              <h3 className="ws-sub t-label">Route by path</h3>
+              <h3 className="ws-sub t-label">Route by road</h3>
               <button className="ws-btn ws-btn-ghost ws-btn-small" onClick={p.onFitRoute}>Fit route</button>
             </div>
+            <details className="tk-steps-wrap">
+              <summary className="ws-small">Steps · {steps.length} road group{steps.length === 1 ? "" : "s"}</summary>
             <ol className="tk-steps">
               <li className="tk-step static"><span>Walk from the start to the nearest path</span><span className="t-num ws-muted">{fmtDistance(r.from.access_distance_m)}</span></li>
               {steps.length === 0 && <li className="tk-step static"><span className="ws-muted">Start and end attach to the same point of the path network.</span></li>}
@@ -160,6 +162,7 @@ export default function RouteTicket(p: Props) {
               ))}
               <li className="tk-step static"><span>Walk from the path to the destination</span><span className="t-num ws-muted">{fmtDistance(r.to.access_distance_m)}</span></li>
             </ol>
+            </details>
           </div>
         )}
         {p.route.status === "idle" && (

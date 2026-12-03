@@ -13,6 +13,8 @@ import About from "./About";
 import PlaceCard from "../workspace/PlaceCard";
 import RouteTicket from "../workspace/RouteTicket";
 import { CategoryChips, PlaceList } from "../workspace/CategoryChips";
+import ScaleBar from "../workspace/ScaleBar";
+import type { Rect } from "../map/fit";
 import { groupSteps, routeDiff, routeKey } from "../workspace/logic";
 import { endpointRequest, type Endpoint, type RouteState, type WorkspaceMode } from "../workspace/types";
 import { usePrefersReducedMotion } from "../design/motion";
@@ -67,6 +69,13 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
   const omniRef = useRef<HTMLInputElement | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
 
+  const [isPhone, setIsPhone] = useState(() => window.matchMedia("(max-width: 760px)").matches);
+  useEffect(() => {
+    const m = window.matchMedia("(max-width: 760px)");
+    const f = () => setIsPhone(m.matches);
+    m.addEventListener("change", f);
+    return () => m.removeEventListener("change", f);
+  }, []);
   const mode: WorkspaceMode = labOpen ? "lab" : ticketOpen ? "route" : selectedId ? "place" : "browse";
   const locById = useMemo(() => new Map(locations.locations.map((l) => [l.id, l])), [locations]);
   const listItems = useMemo(
@@ -96,6 +105,18 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
         toggleTheme();
         return;
       }
+      if (!typing && !labOpen && view && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const pan = 120;
+        const moves: Record<string, () => void> = {
+          "+": () => view.zoomBy(1.6), "=": () => view.zoomBy(1.6), "-": () => view.zoomBy(1 / 1.6), _: () => view.zoomBy(1 / 1.6),
+          ArrowLeft: () => view.panBy(-pan, 0), ArrowRight: () => view.panBy(pan, 0), ArrowUp: () => view.panBy(0, -pan), ArrowDown: () => view.panBy(0, pan),
+        };
+        if (moves[e.key]) {
+          e.preventDefault();
+          moves[e.key]();
+          return;
+        }
+      }
       if (e.key === "/" && !typing && !labOpen) {
         e.preventDefault();
         omniRef.current?.focus();
@@ -107,35 +128,47 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [pickTarget, blockMode, labOpen, aboutOpen]);
+  }, [pickTarget, blockMode, labOpen, aboutOpen, view]);
 
   useEffect(() => {
     if (focusSearch) window.setTimeout(() => omniRef.current?.focus(), 50);
   }, [focusSearch]);
 
   // phone: keep map fits above the bottom sheet
+  const labOpenRef = useRef(labOpen);
+  labOpenRef.current = labOpen;
+  /** Every visible UI rectangle over the map is an occluder (measured from the DOM, not assumed). */
+  const measureOccluders = useCallback(() => {
+    if (!view) return;
+    const labOpen = labOpenRef.current;
+      // every visible UI rectangle over the map is an occluder (measured, not assumed)
+      const canvas = document.querySelector(".ws-map .map-canvas")?.getBoundingClientRect();
+      const ox = canvas?.left ?? 0, oy = canvas?.top ?? 0;
+      const sel = labOpen
+        ? [".lab:not([hidden]) .lab-top", ".lab:not([hidden]) .lab-ledger", ".lab:not([hidden]) .lab-dock", ".ws-controls"]
+        : [".ws-home", ".ws-omni", ".ws-chips", ".ws-controls", ".ws-slot-left .ws-card", ".ws-slot-left .ws-scale", ".ws-slot-right .ws-card", ".ws-sheet.is-sheet"];
+      const occ: Rect[] = [];
+      for (const q of sel)
+        document.querySelectorAll<HTMLElement>(q).forEach((el) => {
+          const r = el.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0 && getComputedStyle(el).display !== "none") occ.push({ x0: r.left - ox, y0: r.top - oy, x1: r.right - ox, y1: r.bottom - oy });
+        });
+      view.occluders = occ;
+  }, [view]);
   const fittedOnce = useRef(false);
   useEffect(() => {
     if (!view) return;
     const update = () => {
-      const phone = window.matchMedia("(max-width: 760px)").matches;
-      const el = sheetRef.current;
-      view.insetBottom = phone && el ? el.getBoundingClientRect().height : 0;
-      // desktop: frame targets between the floating panels (measured, not assumed)
-      const left = el?.querySelector(".ws-slot-left .ws-card")?.getBoundingClientRect();
-      const lab = document.querySelector(".lab:not([hidden]) .lab-ledger")?.getBoundingClientRect();
-      const right = lab ?? el?.querySelector(".ws-slot-right .ws-card")?.getBoundingClientRect();
-      view.insetLeft = !phone && left && !lab ? left.right : 0;
-      view.insetRight = !phone && right ? window.innerWidth - right.left : 0;
-      view.insetTop = lab ? 90 : phone ? 130 : 140;
-      const dock = document.querySelector(".lab:not([hidden]) .lab-dock")?.getBoundingClientRect();
-      if (dock) view.insetBottom = window.innerHeight - dock.top + (phone && lab ? lab.height + 8 : 0);
+      measureOccluders();
+      view.insetBottom = view.insetLeft = view.insetRight = view.insetTop = 0;
       if (!fittedOnce.current) {
         fittedOnce.current = true;
         if (initialCamera) view.flyTo({ ...initialCamera }, false);
-        else view.fitBounds(world.bounds, false, 0.02);
+        else view.fitCampus(false);
         // descent from the (always dark) landing: the map ground eases in from Midnight over 240 ms
         if (handoff === "geometric") view.fadeFromColor("#171A24", 240);
+        // then settle from the landing's frame onto the campus, framed around the panels
+        if (initialCamera) window.setTimeout(() => view.fitCampus(true), 260);
       }
     };
     const ro = new ResizeObserver(update);
@@ -143,6 +176,7 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
       ro.observe(sheetRef.current);
       sheetRef.current.querySelectorAll(".ws-card").forEach((c) => ro.observe(c));
     }
+    document.querySelectorAll(".ws-omni, .ws-chips, .ws-controls, .lab-top, .lab-ledger, .lab-dock").forEach((c) => ro.observe(c));
     window.addEventListener("resize", update);
     update();
     return () => {
@@ -179,14 +213,18 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
   const flyToLocation = useCallback(
     (id: string) => {
       if (!view) return;
-      const b = world.buildingByLocation.get(id);
-      if (b !== undefined) view.fitBounds(world.buildings[b].bbox, true, 0.3, 3.5);
-      else {
-        const l = locById.get(id);
-        if (l) view.flyToPoint(l.anchor, 3);
-      }
+      // after the place card has rendered, fit around the real panels
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        measureOccluders();
+        const b = world.buildingByLocation.get(id);
+        if (b !== undefined) view.fitBounds(world.buildings[b].bbox, true, 0.3, 3.5);
+        else {
+          const l = locById.get(id);
+          if (l) view.flyToPoint(l.anchor, 3);
+        }
+      }));
     },
-    [view, world, locById],
+    [view, world, locById, measureOccluders],
   );
 
   const select = useCallback(
@@ -209,9 +247,13 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
       if (!view) return;
       const g = [...r.geometry, r.from.query_point, r.to.query_point];
       const xs = g.map((q) => q[0]), zs = g.map((q) => q[1]);
-      view.fitBounds([Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], true, 0.12, 3);
+      // wait two frames so the ticket has grown with the new summary, then fit around the real panels
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        measureOccluders();
+        view.fitBounds([Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], true, 0.12, 3);
+      }));
     },
-    [view],
+    [view, measureOccluders],
   );
   const blockedEdgeIdsRef = useRef(blockedEdgeIds);
   blockedEdgeIdsRef.current = blockedEdgeIds;
@@ -422,8 +464,8 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
     />
   );
 
-  const ctl = (icon: Parameters<typeof Icon>[0]["name"], label: string, onClick: () => void, pressed?: boolean, extra = "") => (
-    <button className={"ws-ctl " + extra + (pressed ? " on" : "")} onClick={onClick} aria-label={label} title={label} aria-pressed={pressed}>
+  const ctl = (icon: Parameters<typeof Icon>[0]["name"], label: string, onClick: () => void, pressed?: boolean, extra = "", aria?: string) => (
+    <button className={"ws-ctl " + extra + (pressed ? " on" : "")} onClick={onClick} aria-label={aria ?? label} title={label} aria-pressed={pressed}>
       <Icon name={icon} size={18} />
     </button>
   );
@@ -480,22 +522,21 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
         animate={{ opacity: 1, x: 0 }}
         transition={{ delay: 0.1, duration: 0.24, ease: ease.settle }}
       >
-        {ctl("plus", "Zoom in", () => view?.zoomBy(1.6))}
-        {ctl("minus", "Zoom out", () => view?.zoomBy(1 / 1.6))}
+        {ctl("plus", "Zoom in (+)", () => view?.zoomBy(1.6), undefined, "", "Zoom in")}
+        {ctl("minus", "Zoom out (−)", () => view?.zoomBy(1 / 1.6), undefined, "", "Zoom out")}
         {ctl("fit", "Fit campus", () => view?.fitCampus())}
-        <span className="ws-ctl-gap" />
+        {ctl(theme === "dark" ? "sun" : "moon", theme === "dark" ? "Switch to light theme (T)" : "Switch to dark theme (T)", toggleTheme, theme === "light", "theme")}
         {ctl("layers", "Show closed roads", () => setShowClosed((v) => !v), showClosed)}
         {ctl("block", "Block mode: click a pathway to block or unblock it", () => {
           setPickTarget(null);
           setBlockMode((b) => !b);
         }, blockMode, "danger")}
         {ctl("lab", "Algorithm Lab", () => setLabOpen((v) => !v), labOpen)}
-        {ctl(theme === "dark" ? "sun" : "moon", theme === "dark" ? "Switch to light theme (T)" : "Switch to dark theme (T)", toggleTheme, theme === "light", "theme")}
         {ctl("info", "About & credits", () => setAboutOpen(true))}
       </motion.nav>
 
       {/* desktop: floating panels; phone: one three-snap sheet */}
-      <div className={`ws-sheet sheet-${sheet}`} ref={sheetRef}>
+      <div className={`ws-sheet sheet-${sheet}${isPhone ? " is-sheet" : ""}`} ref={sheetRef}>
         <button className="ws-handle" aria-label={sheet === "full" ? "Collapse panel" : "Expand panel"} onClick={() => setSheet((s) => (s === "peek" ? "half" : s === "half" ? "full" : "peek"))}>
           <span />
         </button>
@@ -505,7 +546,10 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
               <div className="ws-slot-right">
                 <AnimatePresence mode="wait">{placeCard || list}</AnimatePresence>
               </div>
-              {ticketOpen && <div className="ws-slot-left">{ticket}</div>}
+              <div className="ws-slot-left">
+                <ScaleBar view={view} />
+                {ticketOpen && ticket}
+              </div>
             </>
           )}
         </div>

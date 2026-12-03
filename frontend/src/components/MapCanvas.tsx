@@ -23,6 +23,10 @@ export default function MapCanvas({ world, locations, callbacks, onReady }: Prop
       onPick: (m, p) => cbRef.current.onPick(m, p),
       onTogglePathway: (i) => cbRef.current.onTogglePathway(i),
       onBlockedDefaultClick: (i) => cbRef.current.onBlockedDefaultClick?.(i),
+      onCameraChange: (cam) => {
+        cbRef.current.onCameraChange?.(cam);
+        window.dispatchEvent(new CustomEvent("cp-camera", { detail: cam }));
+      },
     };
     const view = new MapView(ref.current!, world, proxy);
     view.setLocations(locations);

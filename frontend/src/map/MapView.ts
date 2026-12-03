@@ -6,7 +6,10 @@ import { CATEGORY_HEX, CATEGORY_SHAPE, type CategoryKey, type GlyphShape } from 
 import { LAB_COMPONENT_MAIN, MAP_PALETTES, type ThemeName } from "../design/mapPalette";
 import { getTheme } from "../design/theme";
 import { prefersReducedMotion } from "../design/motion";
-import { easeSettle } from "../design/easing";
+import { easeSettle, easeTravel } from "../design/easing";
+import { drawBase, drawVignette, mixHex, type BuildingTint } from "./base";
+import { fitBounds as fitCamera, freeRect, type Rect } from "./fit";
+import { BAND, labelPriority, placeLabels, zoomBand, type LabelCandidate } from "./labels";
 import { walkerDuration } from "../workspace/logic";
 import { componentColor } from "../lab/labLogic";
 import { NEVER, TraceModel } from "./trace";
@@ -69,8 +72,8 @@ function themeRamp(f: number) {
 }
 
 
-const MIN_SCALE = 0.08;
-const MAX_SCALE = 14;
+const MIN_SCALE = 0.05;
+const MAX_SCALE = 12; // px per metre (R1)
 
 const reducedMotion = () => prefersReducedMotion();
 
@@ -85,7 +88,7 @@ export class MapView {
   private h = 0;
   cam: Camera = { cx: 0, cz: 0, scale: 0.3 };
   private raf = 0;
-  private anim: { from: Camera; to: Camera; t0: number; dur: number } | null = null;
+  private anim: { from: Camera; to: Camera; t0: number; dur: number; ease: (t: number) => number } | null = null;
   private ro: ResizeObserver;
 
   // state pushed from React
@@ -121,6 +124,21 @@ export class MapView {
   private hoverPathway = -1;
   private hoverScreen: { x: number; y: number } | null = null;
   private markers: ScreenMarker[] = [];
+  /** DOM rectangles (canvas coordinates) covered by UI; fits frame targets around them. */
+  occluders: Rect[] = [];
+  /** 0.8 × the scale that fits the campus core in the full canvas. */
+  private minScale = MIN_SCALE;
+  private cache: { canvas: HTMLCanvasElement; cam: Camera; w: number; h: number; dpr: number; key: string; m: number } | null = null;
+  private tints: BuildingTint[] = [];
+  private tintsKey = "";
+  private lastCamChange = 0;
+  private rebuildTimer = 0;
+  private hoverT = 1;
+  private hoverSince = 0;
+  private velocity: { x: number; y: number; t: number }[] = [];
+  private inertia: { vx: number; vy: number; t: number } | null = null;
+  /** Diagnostics for automated checks (labels placed, band, base renders). */
+  stats = { band: "A", labels: 0, roadLabels: 0, markers: 0, baseRenders: 0, baseBlits: 0, landmarks: 0 };
   private labelWidth = new Map<string, number>();
 
   constructor(private canvas: HTMLCanvasElement, readonly world: World, private cb: MapCallbacks) {
@@ -128,7 +146,8 @@ export class MapView {
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(canvas);
     this.resize();
-    this.fitBounds(world.bounds, false, 0.02);
+    this.fitCampus(false);
+    canvas.addEventListener("dblclick", this.onDblClick);
     canvas.addEventListener("pointerdown", this.onDown);
     canvas.addEventListener("pointermove", this.onMove);
     canvas.addEventListener("pointerup", this.onUp);
@@ -141,6 +160,8 @@ export class MapView {
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();
     const c = this.canvas;
+    c.removeEventListener("dblclick", this.onDblClick);
+    window.clearTimeout(this.rebuildTimer);
     c.removeEventListener("pointerdown", this.onDown);
     c.removeEventListener("pointermove", this.onMove);
     c.removeEventListener("pointerup", this.onUp);
@@ -181,7 +202,29 @@ export class MapView {
   setLocations(l: LocationSummary[]) {
     this.locations = l;
     this.locById = new Map(l.map((x) => [x.id, x]));
+    this.world.includeAnchors(l.map((x) => x.anchor));
+    this.tintsKey = "";
+    this.updateMinScale();
     this.request();
+  }
+
+  /** Category-tinted building groups for the current theme (mix 0.28 dark / 0.35 light). */
+  private ensureTints() {
+    const key = `${paletteTheme}|${this.locations.length}`;
+    if (key === this.tintsKey) return;
+    this.tintsKey = key;
+    const pal = MAP_PALETTES[paletteTheme ?? "dark"];
+    const mixAmt = paletteTheme === "light" ? 0.35 : 0.28;
+    const groups = new Map<string, Path2D>();
+    this.world.buildings.forEach((b) => {
+      const cat = b.locationId ? this.locById.get(b.locationId)?.category : undefined;
+      if (!cat || !(cat in pal.categories)) return;
+      let g = groups.get(cat);
+      if (!g) groups.set(cat, (g = new Path2D()));
+      g.addPath(b.path);
+    });
+    this.tints = [...groups].map(([cat, path]) => ({ path, color: mixHex(pal.buildingFill, pal.categories[cat as keyof typeof pal.categories], mixAmt) }));
+    this.cache = null;
   }
 
   setRoute(r: Route | null, animate: boolean, ghost: Route | null = null) {
@@ -204,7 +247,20 @@ export class MapView {
     this.h = Math.max(1, r.height);
     this.canvas.width = Math.round(this.w * this.dpr);
     this.canvas.height = Math.round(this.h * this.dpr);
+    this.updateMinScale();
+    this.cache = null;
     this.request();
+  }
+
+  private updateMinScale() {
+    const b = this.coreBounds();
+    const fit = Math.min(this.w / Math.max(1, b[2] - b[0]), this.h / Math.max(1, b[3] - b[1]));
+    this.minScale = Math.max(MIN_SCALE, 0.8 * fit);
+  }
+
+  private coreBounds(): [number, number, number, number] {
+    const b = this.world.coreBounds;
+    return isFinite(b[0]) ? b : this.world.bounds;
   }
 
   toWorld(sx: number, sy: number): Point {
@@ -214,63 +270,97 @@ export class MapView {
     return { x: (x - this.cam.cx) * this.cam.scale + this.w / 2, y: (z - this.cam.cz) * this.cam.scale + this.h / 2 };
   }
 
-  /** Screen pixels covered by UI (phone sheet at the bottom; floating panels at the sides on desktop).
-   *  Fits and fly-tos frame their target inside the remaining area. */
+  /** Phone sheet height etc. are expressed as occluders; kept for compatibility (unused when occluders are set). */
   insetBottom = 0;
   insetLeft = 0;
   insetRight = 0;
   insetTop = 0;
 
+  /** Occluders in canvas coordinates, plus legacy insets when no occluder list was supplied. */
+  private occ(): Rect[] {
+    if (this.occluders.length) return this.occluders;
+    const o: Rect[] = [];
+    if (this.insetBottom) o.push({ x0: 0, y0: this.h - this.insetBottom, x1: this.w, y1: this.h });
+    if (this.insetLeft) o.push({ x0: 0, y0: 0, x1: this.insetLeft, y1: this.h });
+    if (this.insetRight) o.push({ x0: this.w - this.insetRight, y0: 0, x1: this.w, y1: this.h });
+    if (this.insetTop) o.push({ x0: 0, y0: 0, x1: this.w, y1: this.insetTop });
+    return o;
+  }
+
   private cameraFor(b: [number, number, number, number], pad: number, maxScale = 4): Camera {
-    const bw = Math.max(b[2] - b[0], 20), bh = Math.max(b[3] - b[1], 20);
-    const availW = Math.max(120, this.w - this.insetLeft - this.insetRight);
-    const availH = Math.max(80, this.h - this.insetBottom - this.insetTop);
-    const padPx = Math.min(availW, availH) * pad + 24;
-    const s = clamp(Math.min((availW - padPx * 2) / bw, (availH - padPx * 2) / Math.max(bh, 1)), MIN_SCALE, maxScale);
-    // shift the camera so the bbox centre lands in the centre of the free area
-    const dx = (this.insetRight - this.insetLeft) / 2, dy = (this.insetBottom - this.insetTop) / 2;
-    return { cx: (b[0] + b[2]) / 2 + dx / s, cz: (b[1] + b[3]) / 2 + dy / s, scale: s };
+    const padPx = 24 + pad * Math.min(this.w, this.h) * 0.5;
+    return fitCamera(b, { width: this.w, height: this.h }, this.occ(), { pad: padPx, minScale: this.minScale, maxScale: Math.min(maxScale, MAX_SCALE) }).camera;
   }
 
   fitBounds(b: [number, number, number, number], animate = true, pad = 0.08, maxScale = 4) {
-    this.flyTo(this.cameraFor(b, pad, maxScale), animate);
+    this.flyTo(this.cameraFor(b, pad, maxScale), animate, 480, easeTravel);
   }
 
-  fitCampus() {
-    this.fitBounds(this.world.bounds, true, 0.02);
+  /** Fit the campus core (building rings + location anchors) around the UI, 24 px padding, 480 ms. */
+  fitCampus(animate = true) {
+    const cam = fitCamera(this.coreBounds(), { width: this.w, height: this.h }, this.occ(), { pad: 24, maxScale: MAX_SCALE }).camera;
+    this.flyTo({ ...cam, scale: Math.max(cam.scale, this.minScale) }, animate, 480, easeTravel);
   }
 
-  flyTo(to: Camera, animate = true) {
+  /** Diagnostics (canvas data-map-fit): how much of the free map area the campus core spans now, and whether
+   *  any of it lies under a panel. Measured from the current camera, not from the fit request. */
+  private reportFit() {
+    const b = this.coreBounds();
+    const p0 = this.toScreen(b[0], b[1]), p1 = this.toScreen(b[2], b[3]);
+    const occ = this.occ();
+    const f = freeRect({ width: this.w, height: this.h }, occ, b[2] - b[0], b[3] - b[1], 24);
+    const fill = Math.max((p1.x - p0.x) / (f.x1 - f.x0), (p1.y - p0.y) / (f.y1 - f.y0));
+    const hidden = occ.filter((o) => p0.x < o.x1 && p1.x > o.x0 && p0.y < o.y1 && p1.y > o.y0).length;
+    this.canvas.dataset.mapFit = JSON.stringify({ fill: +fill.toFixed(3), occludersOverCore: hidden, free: [f.x0, f.y0, f.x1, f.y1].map(Math.round), core: [p0.x, p0.y, p1.x, p1.y].map(Math.round) });
+  }
+
+  /** Last fit result for diagnostics: fraction of the free rectangle the campus core spans. */
+  campusFill(): number {
+    return fitCamera(this.coreBounds(), { width: this.w, height: this.h }, this.occ(), { pad: 24 }).fill;
+  }
+
+  flyTo(to: Camera, animate = true, dur?: number, ease: (t: number) => number = easeInOut) {
     this.hoverScreen = null; // tooltips belong to the old view
-    to = { ...to, scale: clamp(to.scale, MIN_SCALE, MAX_SCALE) };
+    this.inertia = null;
+    to = { ...to, scale: clamp(to.scale, this.minScale, MAX_SCALE) };
     if (!animate || reducedMotion()) {
       this.anim = null;
       this.cam = to;
-      this.cb.onCameraChange?.(this.cam);
+      this.camChanged();
       this.request();
       return;
     }
     const dist = Math.hypot(to.cx - this.cam.cx, to.cz - this.cam.cz) * Math.min(this.cam.scale, to.scale);
-    const dur = clamp(350 + dist * 0.35 + Math.abs(Math.log(to.scale / this.cam.scale)) * 160, 350, 1100);
-    this.anim = { from: { ...this.cam }, to, t0: performance.now(), dur };
+    const d = dur ?? clamp(350 + dist * 0.35 + Math.abs(Math.log(to.scale / this.cam.scale)) * 160, 350, 1100);
+    this.anim = { from: { ...this.cam }, to, t0: performance.now(), dur: d, ease };
     this.request();
   }
 
   flyToPoint(p: Point, scale?: number) {
-    const s = clamp(scale ?? Math.max(this.cam.scale, 2.2), MIN_SCALE, MAX_SCALE);
-    const dx = (this.insetRight - this.insetLeft) / 2, dy = (Math.min(this.insetBottom, this.h - 80) - this.insetTop) / 2;
-    this.flyTo({ cx: p[0] + dx / s, cz: p[1] + dy / s, scale: s });
+    const s = clamp(scale ?? Math.max(this.cam.scale, 2.2), this.minScale, MAX_SCALE);
+    const f = freeRect({ width: this.w, height: this.h }, this.occ(), 1, 1, 24);
+    const fx = (f.x0 + f.x1) / 2, fz = (f.y0 + f.y1) / 2;
+    this.flyTo({ cx: p[0] - (fx - this.w / 2) / s, cz: p[1] - (fz - this.h / 2) / s, scale: s });
   }
 
   zoomBy(f: number, sx = this.w / 2, sy = this.h / 2, animate = true) {
-    const ns = clamp(this.cam.scale * f, MIN_SCALE, MAX_SCALE);
-    const [wx, wz] = this.toWorld(sx, sy);
-    const target: Camera = {
-      scale: ns,
-      cx: wx - (sx - this.w / 2) / ns,
-      cz: wz - (sy - this.h / 2) / ns,
-    };
-    this.flyTo(target, animate);
+    const base = this.anim ? this.anim.to : this.cam;
+    const ns = clamp(base.scale * f, this.minScale, MAX_SCALE);
+    // keep the world point under (sx, sy) fixed, measured against the target camera
+    const wx = (sx - this.w / 2) / base.scale + base.cx, wz = (sy - this.h / 2) / base.scale + base.cz;
+    const target: Camera = { scale: ns, cx: wx - (sx - this.w / 2) / ns, cz: wz - (sy - this.h / 2) / ns };
+    this.flyTo(target, animate, 160, easeSettle);
+  }
+
+  /** Keyboard / programmatic pan in screen pixels. */
+  panBy(dx: number, dy: number) {
+    const base = this.anim ? this.anim.to : this.cam;
+    this.flyTo({ ...base, cx: base.cx + dx / base.scale, cz: base.cz + dy / base.scale }, true, 160, easeSettle);
+  }
+
+  private camChanged() {
+    this.lastCamChange = performance.now();
+    this.cb.onCameraChange?.(this.cam);
   }
 
   // ---------- render loop ----------
@@ -283,21 +373,37 @@ export class MapView {
     let again = false;
     if (this.anim) {
       const t = Math.min(1, (now - this.anim.t0) / this.anim.dur);
-      const k = easeInOut(t);
+      const k = this.anim.ease(t);
       const a = this.anim.from, b = this.anim.to;
       const ls = Math.log(a.scale) + (Math.log(b.scale) - Math.log(a.scale)) * k;
       this.cam = { cx: a.cx + (b.cx - a.cx) * k, cz: a.cz + (b.cz - a.cz) * k, scale: Math.exp(ls) };
       if (t >= 1) this.anim = null;
       else again = true;
-      this.cb.onCameraChange?.(this.cam);
+      this.camChanged();
+    }
+    if (this.inertia) {
+      // pan inertia: exponential decay (τ ≈ 325 ms) until below 4 px/s
+      const dt = Math.min(0.05, (now - this.inertia.t) / 1000);
+      this.inertia.t = now;
+      const decay = Math.exp(-dt / 0.325);
+      this.inertia.vx *= decay;
+      this.inertia.vy *= decay;
+      this.cam = { ...this.cam, cx: this.cam.cx - (this.inertia.vx * dt) / this.cam.scale, cz: this.cam.cz - (this.inertia.vy * dt) / this.cam.scale };
+      this.camChanged();
+      if (Math.hypot(this.inertia.vx, this.inertia.vy) < 4) this.inertia = null;
+      else again = true;
     }
     if (this.routeProgress < 1) {
       this.routeProgress = Math.min(1, (now - this.routeAnimStart) / 900);
       again = again || this.routeProgress < 1;
     }
+    if (this.hoverT < 1) {
+      this.hoverT = reducedMotion() ? 1 : Math.min(1, (now - this.hoverSince) / 120);
+      again = again || this.hoverT < 1;
+    }
     if (this.route && this.route.geometry.length > 1 && !reducedMotion() && !this.trace) again = true;
     applyPalette(getTheme());
-    this.draw();
+    this.draw(now);
     if (this.fade) {
       const t = Math.min(1, (now - this.fade.t0) / this.fade.dur);
       const ctx = this.ctx;
@@ -310,8 +416,53 @@ export class MapView {
     }
     // read-only camera for automated UI checks (scripts/ui_smoke.mjs)
     this.canvas.dataset.cam = `${this.cam.cx.toFixed(3)},${this.cam.cz.toFixed(3)},${this.cam.scale.toFixed(5)}`;
+    this.canvas.dataset.mapStats = JSON.stringify(this.stats);
     if (again) this.request();
   };
+
+  /** True while the camera is being moved (gesture, animation, inertia): the cached base is scaled, not rebuilt. */
+  private moving(now: number) {
+    return !!this.anim || !!this.inertia || !!this.pinchStart || (!!this.dragStart && this.moved) || now - this.lastCamChange < 90;
+  }
+
+  /** Static base from an offscreen cache: rebuilt when the camera settles, scaled/translated during gestures. */
+  private renderBase(now: number) {
+    this.ensureTints();
+    const pal = MAP_PALETTES[paletteTheme ?? "dark"];
+    const key = `${paletteTheme}|${this.showClosed}|${this.networkDim}|${this.tintsKey}`;
+    const c = this.cache;
+    const same = c && c.key === key && c.w === this.w && c.h === this.h && c.dpr === this.dpr;
+    const exact = same && c!.cam.cx === this.cam.cx && c!.cam.cz === this.cam.cz && c!.cam.scale === this.cam.scale;
+    const ratio = same ? this.cam.scale / c!.cam.scale : 1;
+    if (!exact && !(same && this.moving(now) && ratio > 0.5 && ratio < 2)) {
+      const m = Math.round(0.2 * Math.max(this.w, this.h));
+      const cw = this.w + 2 * m, ch = this.h + 2 * m;
+      const canvas = c && same ? c.canvas : document.createElement("canvas");
+      canvas.width = Math.round(cw * this.dpr);
+      canvas.height = Math.round(ch * this.dpr);
+      const cctx = canvas.getContext("2d")!;
+      drawBase(cctx, this.cam, pal, { world: this.world, width: cw, height: ch, dpr: this.dpr, tints: this.tints, showClosed: this.showClosed, dim: this.networkDim * 0.88, theme: paletteTheme ?? "dark" });
+      this.cache = { canvas, cam: { ...this.cam }, w: this.w, h: this.h, dpr: this.dpr, key, m };
+      this.stats.baseRenders++;
+      this.reportFit();
+    } else if (!exact) {
+      this.stats.baseBlits++;
+      window.clearTimeout(this.rebuildTimer);
+      this.rebuildTimer = window.setTimeout(() => this.request(), 120);
+    }
+    const k = this.cam.scale / this.cache!.cam.scale;
+    const cc = this.cache!;
+    const d = this.dpr;
+    const ctx = this.ctx;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = pal.ground;
+    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.setTransform(k, 0, 0, k,
+      d * (this.w / 2 - k * (this.w / 2 + cc.m) + (cc.cam.cx - this.cam.cx) * this.cam.scale),
+      d * (this.h / 2 - k * (this.h / 2 + cc.m) + (cc.cam.cz - this.cam.cz) * this.cam.scale));
+    ctx.drawImage(cc.canvas, 0, 0);
+    drawVignette(ctx, this.w, this.h, d, paletteTheme ?? "dark");
+  }
 
   private setWorldTransform() {
     const { scale, cx, cz } = this.cam;
@@ -319,74 +470,40 @@ export class MapView {
     this.ctx.setTransform(d * scale, 0, 0, d * scale, d * (this.w / 2 - cx * scale), d * (this.h / 2 - cz * scale));
   }
 
-  private draw() {
+  private draw(now = performance.now()) {
     const ctx = this.ctx;
     const s = this.cam.scale;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = C.bg;
-    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    this.renderBase(now);
     this.setWorldTransform();
     const px = (n: number) => n / s;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
 
-    ctx.globalAlpha = 1 - 0.88 * this.networkDim;
-    ctx.fillStyle = C.area;
-    ctx.fill(this.world.otherAreaLayer, "evenodd");
-    ctx.fillStyle = C.green;
-    ctx.fill(this.world.greenLayer, "evenodd");
-    ctx.fillStyle = C.water;
-    ctx.fill(this.world.waterLayer, "evenodd");
-    ctx.fillStyle = C.building;
-    ctx.fill(this.world.buildingLayer, "evenodd");
-    if (s > 0.9) {
-      ctx.strokeStyle = C.buildingEdge;
-      ctx.lineWidth = px(1);
-      ctx.stroke(this.world.buildingLayer);
-    }
-
+    // selection: 2.5 px category edge + soft ring (35%); hover: slight brighten + 1.5 px ink edge (120 ms)
     const sel = this.selectedId ? this.world.buildingByLocation.get(this.selectedId) : undefined;
+    const selCat = this.selectedId ? this.locById.get(this.selectedId)?.category : undefined;
+    const selColor = (selCat && C.cats[selCat]) || C.route;
     if (sel !== undefined) {
-      ctx.fillStyle = C.buildingSel;
-      ctx.fill(this.world.buildings[sel].path, "evenodd");
+      const path = this.world.buildings[sel].path;
+      ctx.strokeStyle = selColor;
+      ctx.globalAlpha = 0.35;
+      ctx.lineWidth = px(9);
+      ctx.stroke(path);
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = px(2.5);
+      ctx.stroke(path);
     }
     const hb = this.hoverBuilding >= 0 ? this.hoverBuilding
       : this.hoverLoc ? this.world.buildingByLocation.get(this.hoverLoc) ?? -1 : -1;
-    if (hb >= 0 && hb !== sel) {
-      ctx.fillStyle = C.buildingHi;
-      ctx.fill(this.world.buildings[hb].path, "evenodd");
-    }
-
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    const roadW = (base: number) => px(clamp(base * Math.sqrt(s), base * 0.5, base * 4));
-    const casingW = px(1.4);
-    ctx.strokeStyle = C.casing;
-    ctx.lineWidth = roadW(0.8) + casingW;
-    ctx.stroke(this.world.roadLayers.foot);
-    ctx.lineWidth = roadW(1.1) + casingW;
-    ctx.stroke(this.world.roadLayers.minor);
-    ctx.lineWidth = roadW(1.8) + casingW;
-    ctx.stroke(this.world.roadLayers.major);
-    ctx.strokeStyle = C.foot;
-    ctx.lineWidth = roadW(0.8);
-    ctx.stroke(this.world.roadLayers.foot);
-    ctx.strokeStyle = C.minor;
-    ctx.lineWidth = roadW(1.1);
-    ctx.stroke(this.world.roadLayers.minor);
-    ctx.strokeStyle = C.major;
-    ctx.lineWidth = roadW(1.8);
-    ctx.stroke(this.world.roadLayers.major);
-    if (s > 1.2) {
-      ctx.strokeStyle = C.steps;
-      ctx.lineWidth = roadW(1.2);
-      ctx.stroke(this.world.stepsLayer);
-    }
-    ctx.globalAlpha = 1;
-    if (this.showClosed) {
-      ctx.strokeStyle = C.closed;
-      ctx.lineWidth = roadW(1.4);
-      ctx.setLineDash([px(4), px(4)]);
-      ctx.stroke(this.world.closedLayer);
-      ctx.setLineDash([]);
+    if (hb >= 0 && hb !== sel && !this.trace) {
+      const path = this.world.buildings[hb].path;
+      ctx.globalAlpha = this.hoverT;
+      ctx.fillStyle = alpha(paletteTheme === "light" ? "#FFFFFF" : C.paper, paletteTheme === "light" ? 0.35 : 0.12);
+      ctx.fill(path, "evenodd");
+      ctx.strokeStyle = C.paper;
+      ctx.lineWidth = px(1.5);
+      ctx.stroke(path);
+      ctx.globalAlpha = 1;
     }
 
     // user-blocked pathways
@@ -668,77 +785,136 @@ export class MapView {
     ctx.fillText(this.currentLabel.text, x + 7, y + 11);
   }
 
-  private markerVisible(l: LocationSummary) {
+  /** Marker drawn for a location in the current band (filtered categories stay at 15% opacity). */
+  private markerShown(l: LocationSummary, band: string) {
     if (l.id === this.selectedId) return true;
-    if (this.visibleCategories && !this.visibleCategories.has(l.category)) return false;
-    const s = this.cam.scale;
-    if (this.visibleCategories && this.visibleCategories.size <= 2) return s >= 0.15;
-    return l.kind === "blk" ? s >= 1.4 : s >= 0.5;
+    if (band === "A") return false;
+    if (band === "B") return l.kind !== "blk";
+    return true;
   }
 
   private drawMarkers() {
     const ctx = this.ctx;
     const s = this.cam.scale;
+    const band = zoomBand(s);
+    const cfg = BAND[band];
     this.markers = [];
-    const occupied: [number, number, number, number][] = [];
-    const showLabels = s >= 1.6;
-    ctx.font = UI_FONT(600, 11);
-    ctx.textBaseline = "middle";
-    const ordered = [...this.locations].sort((a, b) => (a.kind === "blk" ? 1 : 0) - (b.kind === "blk" ? 1 : 0));
-    for (const l of ordered) {
-      if (!this.markerVisible(l)) continue;
+    const filter = this.visibleCategories;
+    const markerBoxes: { x0: number; y0: number; x1: number; y1: number }[] = [];
+    // markers
+    if (!this.trace) {
+      const r = cfg.marker ? cfg.marker * 0.42 : 6;
+      for (const l of this.locations) {
+        if (!this.markerShown(l, band)) continue;
+        const p = this.toScreen(l.anchor[0], l.anchor[1]);
+        if (p.x < -20 || p.y < -20 || p.x > this.w + 20 || p.y > this.h + 20) continue;
+        const selected = l.id === this.selectedId;
+        const dim = filter && !filter.has(l.category) && !selected;
+        const rr = selected ? r + 2 : l.id === this.hoverLoc ? r + 1 : r;
+        const key = (l.category in CATEGORY_HEX ? l.category : "uncategorised") as CategoryKey;
+        ctx.globalAlpha = dim ? 0.15 : 1;
+        drawGlyph(ctx, CATEGORY_SHAPE[key], p.x, p.y, rr + 1.8, C.midnight, true);
+        drawGlyph(ctx, CATEGORY_SHAPE[key], p.x, p.y, rr, C.cats[key] ?? CATEGORY_HEX[key], false);
+        if (selected) {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, rr + 5, 0, Math.PI * 2);
+          ctx.strokeStyle = C.cats[key] ?? C.route;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        if (!dim) {
+          this.markers.push({ x: p.x, y: p.y, id: l.id, r: Math.max(rr, 8) });
+          markerBoxes.push({ x0: p.x - rr, y0: p.y - rr, x1: p.x + rr, y1: p.y + rr });
+        }
+      }
+    }
+    this.stats.markers = this.markers.length;
+    this.stats.band = band;
+
+    // label candidates: locations (beside their marker, or centred in band A), unlinked named buildings (C/D)
+    const font = SERIF_FONT(cfg.font);
+    ctx.font = font;
+    const cands: (LabelCandidate & { text: string; tx: number; ty: number; align: CanvasTextAlign })[] = [];
+    const h = cfg.font + 2;
+    for (const l of this.locations) {
+      if (filter && !filter.has(l.category) && l.id !== this.selectedId) continue;
+      if (band === "B" && l.kind === "blk" && l.id !== this.selectedId) continue;
       const p = this.toScreen(l.anchor[0], l.anchor[1]);
-      if (p.x < -20 || p.y < -20 || p.x > this.w + 20 || p.y > this.h + 20) continue;
-      const selected = l.id === this.selectedId;
-      const hover = l.id === this.hoverLoc;
-      const r = selected ? 7 : hover ? 6 : s < 1 ? 3.5 : 4.5;
-      const key = (l.category in CATEGORY_HEX ? l.category : "uncategorised") as CategoryKey;
-      drawGlyph(ctx, CATEGORY_SHAPE[key], p.x, p.y, r + 2, C.midnight, true);
-      drawGlyph(ctx, CATEGORY_SHAPE[key], p.x, p.y, r, C.cats[key] ?? CATEGORY_HEX[key], false);
-      if (selected) {
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, r + 5, 0, Math.PI * 2);
-        ctx.strokeStyle = C.route;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
-      this.markers.push({ x: p.x, y: p.y, id: l.id, r: Math.max(r, 8) });
-      if (showLabels || selected) {
-        const w = this.measure(l.name);
-        const box: [number, number, number, number] = [p.x + 8, p.y - 7, p.x + 12 + w, p.y + 7];
-        if (!selected && occupied.some((o) => overlap(o, box))) continue;
-        occupied.push(box);
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = alpha(C.midnight, 0.9);
-        ctx.strokeText(l.name, p.x + 9, p.y);
-        ctx.fillStyle = selected ? C.route : C.paper;
-        ctx.fillText(l.name, p.x + 9, p.y);
-      }
+      if (p.x < -200 || p.y < -50 || p.x > this.w + 200 || p.y > this.h + 50) continue;
+      const bi = this.world.buildingByLocation.get(l.id);
+      const area = bi !== undefined ? this.world.buildings[bi].area : 0;
+      const w = this.measureFont(font, l.name);
+      const beside = band !== "A" || l.id === this.selectedId;
+      const x0 = beside ? p.x + 9 : p.x - w / 2;
+      cands.push({
+        id: l.id, text: l.name, x0, y0: p.y - h / 2 - (beside ? 0 : 0), x1: x0 + w, y1: p.y + h / 2,
+        priority: labelPriority(l.category, area), force: l.id === this.selectedId,
+        tx: beside ? p.x + 9 : p.x, ty: p.y, align: beside ? "start" : "center",
+      });
     }
-    // unlinked building names at high zoom
-    if (s >= 2.4) {
-      ctx.font = SERIF_FONT(14);
-      ctx.textAlign = "center";
-      for (const b of this.world.buildings) {
-        if (!b.name || b.locationId) continue;
+    if (band === "C" || band === "D") {
+      this.world.buildings.forEach((b, i) => {
+        if (!b.name || b.locationId) return;
         const p = this.toScreen(b.centroid[0], b.centroid[1]);
-        if (p.x < 0 || p.y < 0 || p.x > this.w || p.y > this.h) continue;
-        const w = this.measure(b.name) * 0.9;
-        const box: [number, number, number, number] = [p.x - w / 2, p.y - 6, p.x + w / 2, p.y + 6];
-        if (occupied.some((o) => overlap(o, box))) continue;
-        occupied.push(box);
-        ctx.fillStyle = alpha(C.paper, 0.65);
-        ctx.fillText(b.name, p.x, p.y);
-      }
-      ctx.textAlign = "start";
+        if (p.x < -200 || p.y < -50 || p.x > this.w + 200 || p.y > this.h + 50) return;
+        const w = this.measureFont(font, b.name);
+        cands.push({ id: "b" + i, text: b.name, x0: p.x - w / 2, y0: p.y - h / 2, x1: p.x + w / 2, y1: p.y + h / 2, priority: labelPriority(null, b.area), tx: p.x, ty: p.y, align: "center" });
+      });
     }
+    // band B: tier-1 road names along their longest straight run (≥ 120 px)
+    const roadLabels: { text: string; x: number; y: number; angle: number }[] = [];
+    if (band === "B" && !this.trace) {
+      for (const [name, ch] of this.world.tier1Names) {
+        const a = this.toScreen(ch[0], ch[1]), b = this.toScreen(ch[2], ch[3]);
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        if (len < 120) continue;
+        let angle = Math.atan2(b.y - a.y, b.x - a.x);
+        if (angle > Math.PI / 2) angle -= Math.PI;
+        if (angle < -Math.PI / 2) angle += Math.PI;
+        const w = this.measureFont(font, name);
+        if (w > len - 8) continue;
+        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        const ex = Math.abs(Math.cos(angle)) * w / 2 + Math.abs(Math.sin(angle)) * h / 2;
+        const ey = Math.abs(Math.sin(angle)) * w / 2 + Math.abs(Math.cos(angle)) * h / 2;
+        cands.push({ id: "r" + name, text: name, x0: mx - ex, y0: my - ey, x1: mx + ex, y1: my + ey, priority: 100, tx: mx, ty: my, align: "center" });
+        roadLabels.push({ text: name, x: mx, y: my, angle });
+      }
+    }
+    const kept = placeLabels(cands, { max: cfg.maxLabels, sep: cfg.sep, width: this.w, height: this.h, blocked: [...this.occ(), ...markerBoxes] });
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    let roads = 0, landmarks = 0;
+    for (const k of kept) {
+      const c = k as (typeof cands)[number];
+      const road = roadLabels.find((r) => "r" + r.text === c.id);
+      ctx.save();
+      ctx.translate(c.tx, c.ty);
+      if (road) {
+        ctx.rotate(road.angle);
+        roads++;
+      } else landmarks++;
+      ctx.textAlign = road ? "center" : c.align;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = C.bg;
+      ctx.strokeText(c.text, 0, 0);
+      ctx.fillStyle = c.id === this.selectedId ? (paletteTheme === "light" ? "#3F5A00" : C.route) : C.paper;
+      ctx.fillText(c.text, 0, 0);
+      ctx.restore();
+    }
+    ctx.textAlign = "start";
+    this.stats.labels = kept.length;
+    this.stats.roadLabels = roads;
+    this.stats.landmarks = landmarks;
   }
 
-  private measure(text: string) {
-    let w = this.labelWidth.get(text);
+  private measureFont(font: string, text: string) {
+    const key = font + "|" + text;
+    let w = this.labelWidth.get(key);
     if (w === undefined) {
+      this.ctx.font = font;
       w = this.ctx.measureText(text).width;
-      this.labelWidth.set(text, w);
+      this.labelWidth.set(key, w);
     }
     return w;
   }
@@ -782,6 +958,10 @@ export class MapView {
     } else if (this.mode === "select") {
       if (this.hoverLoc) text = this.locById.get(this.hoverLoc)?.name ?? null;
       else if (this.hoverBuilding >= 0) text = this.world.buildings[this.hoverBuilding].name;
+      if (this.hoverLoc && text) {
+        const cat = this.locById.get(this.hoverLoc)?.category;
+        if (cat) text = `${text} · ${cat[0].toUpperCase()}${cat.slice(1)}`;
+      }
     }
     if (!text) return;
     const ctx = this.ctx;
@@ -830,6 +1010,10 @@ export class MapView {
     } else if (this.mode === "block") pw = this.pathwayAt(x, y);
     this.hoverScreen = { x, y };
     if (loc !== this.hoverLoc || b !== this.hoverBuilding || pw !== this.hoverPathway || this.mode !== "select" || loc || b >= 0) {
+      if (loc !== this.hoverLoc || b !== this.hoverBuilding) {
+        this.hoverT = 0;
+        this.hoverSince = performance.now();
+      }
       this.hoverLoc = loc;
       this.hoverBuilding = b;
       this.hoverPathway = pw;
@@ -872,6 +1056,8 @@ export class MapView {
     const p = this.local(e);
     this.pointers.set(e.pointerId, p);
     this.anim = null;
+    this.inertia = null;
+    this.velocity = [];
     if (this.pointers.size === 1) {
       this.dragStart = { ...p, cam: { ...this.cam } };
       this.moved = false;
@@ -894,11 +1080,11 @@ export class MapView {
       const d = Math.hypot(a.x - b.x, a.y - b.y);
       const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
       const st = this.pinchStart;
-      const ns = clamp(st.cam.scale * (d / Math.max(st.d, 1)), MIN_SCALE, MAX_SCALE);
+      const ns = clamp(st.cam.scale * (d / Math.max(st.d, 1)), this.minScale, MAX_SCALE);
       const wx = (st.mid.x - this.w / 2) / st.cam.scale + st.cam.cx;
       const wz = (st.mid.y - this.h / 2) / st.cam.scale + st.cam.cz;
       this.cam = { scale: ns, cx: wx - (mid.x - this.w / 2) / ns, cz: wz - (mid.y - this.h / 2) / ns };
-      this.cb.onCameraChange?.(this.cam);
+      this.camChanged();
       this.request();
       return;
     }
@@ -911,7 +1097,10 @@ export class MapView {
       if (this.moved) {
         const c = this.dragStart.cam;
         this.cam = { ...c, cx: c.cx - dx / c.scale, cz: c.cz - dy / c.scale };
-        this.cb.onCameraChange?.(this.cam);
+        const t = performance.now();
+        this.velocity.push({ x: p.x, y: p.y, t });
+        while (this.velocity.length > 2 && t - this.velocity[0].t > 90) this.velocity.shift();
+        this.camChanged();
         this.request();
       }
     }
@@ -923,6 +1112,17 @@ export class MapView {
     this.pointers.delete(e.pointerId);
     if (this.pointers.size < 2) this.pinchStart = null;
     if (wasSingle && !this.moved) this.click(p.x, p.y);
+    else if (wasSingle && this.moved && !reducedMotion() && this.velocity.length >= 2) {
+      const a = this.velocity[0], b = this.velocity[this.velocity.length - 1];
+      const dt = (b.t - a.t) / 1000;
+      if (dt > 0.008 && performance.now() - b.t < 60) {
+        const vx = (b.x - a.x) / dt, vy = (b.y - a.y) / dt;
+        if (Math.hypot(vx, vy) > 60) {
+          this.inertia = { vx, vy, t: performance.now() };
+          this.request();
+        }
+      }
+    }
     if (this.pointers.size === 0) {
       this.dragStart = null;
       if (e.pointerType === "mouse") this.updateHover(p.x, p.y);
@@ -951,8 +1151,14 @@ export class MapView {
     e.preventDefault();
     const p = this.local(e);
     const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-    this.anim = null;
-    this.zoomBy(Math.exp(-dy * 0.0016), p.x, p.y, false);
+    // cursor-centred zoom that settles over 160 ms (instant with reduced motion)
+    this.zoomBy(Math.exp(-dy * 0.0016), p.x, p.y, true);
+  };
+
+  private onDblClick = (e: MouseEvent) => {
+    e.preventDefault();
+    const r = this.canvas.getBoundingClientRect();
+    this.zoomBy(2, e.clientX - r.left, e.clientY - r.top, true);
   };
 
   setMode(m: MapMode) {
@@ -970,9 +1176,6 @@ function clamp(v: number, a: number, b: number) {
 }
 function round1(v: number) {
   return Math.round(v * 10) / 10;
-}
-function overlap(a: number[], b: number[]) {
-  return a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
 }
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
