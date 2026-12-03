@@ -1,0 +1,15 @@
+{
+  "snap_review_threshold_m": 75,
+  "walk_speed_mps": {"default": 1.3, "steps": 0.55, "corridor": 1.15},
+  "access_walk_speed_mps": 1.3,
+  "eligible_road_types": ["corridor", "crossing", "cycleway", "footway", "living_street", "path", "pedestrian",
+                          "primary", "primary_link", "residential", "secondary", "secondary_link", "service",
+                          "steps", "tertiary", "tertiary_link", "track", "trunk", "trunk_link", "unclassified"],
+  "excluded_road_types": ["runway", "taxiway"],
+  "closed_match_tolerance_m": 2.5,
+  "entrance_building_tolerance_m": 3.0,
+  "near_miss_threshold_m": 1.5,
+  "merge_name_distance_m": 30.0,
+  "coordinate_round_digits": 3,
+  "snap_grid_cell_m": 50.0
+}

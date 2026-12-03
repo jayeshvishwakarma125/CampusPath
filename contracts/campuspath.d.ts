@@ -182,10 +182,10 @@ export interface Snap {
   distance_m: number | null;
   /** Routable component of the snapped edge. */
   routable_component_id: null | RoutableComponentId;
-  /** Snap outcome. snapped only means a walkable segment was found; never proves a valid entrance connection. */
+  /** Snap outcome; candidates span all routable components. snapped = edge in rc0; non_main_routable_component = edge in another component (routable only within that component). Never proves a valid entrance connection. */
   status: "snapped" | "no_eligible_edge" | "blocked_by_no_entry" | "non_main_routable_component";
   /** Informational warnings. */
-  warnings: ("far_from_network" | "closer_edge_in_non_main_routable_component" | "multiple_entrances")[];
+  warnings: ("far_from_network" | "multiple_entrances")[];
 }
 
 /** @schema location.schema.json#/$defs/alias */
@@ -200,7 +200,7 @@ export interface Alias {
 export interface RecordRef {
   /** Source array. */
   record_type: "place" | "building" | "info";
-  /** Index in the source array (runtime_added: index in the effective array). */
+  /** Index in the source array; runtime_added buildings use len(campus.json buildings) + k, k from 0 in data.js insertion order. */
   record_index: number;
   /** campus_json, or runtime_added by reference data.js. */
   record_origin: "campus_json" | "runtime_added";

@@ -399,11 +399,20 @@ PROTECTED_DIRS = [ORIG_DIR, REF_DIR]
 # Step C/D/E locations that must still contain only their Step A placeholders
 STEP_CDE_DIRS = ["contracts/schemas", "tests/oracle", "tests/fixtures", "data/processed",
                  "preprocessing/campuspath_prep"]
-# Accepted Step C deliverables that may exist in those directories (everything else is still rejected).
+# Accepted deliverables (Step C, Session 1 / M1-M2) that may exist in those directories.
+# Everything else is still rejected.
+PROCESSED_FILES = {"nodes.json", "edges.json", "locations.json", "default_blocked_edges.json",
+                   "graph_statistics.json", "preprocessing_report.json", "map_geometry.json"}
 STEP_C_ALLOWED = {
     "contracts/schemas": lambda p: p.is_file() and p.name.endswith(".schema.json"),
-    "tests/fixtures": lambda p: p.is_dir() and p.name == "contracts",
+    "tests/fixtures": lambda p: (p.is_dir() and p.name == "contracts") or p.name == "oracle_expected_routes.json",
+    "tests/oracle": lambda p: p.is_file() and p.name in ("reference_oracle.cjs", "oracle_source.sha256"),
+    "data/processed": lambda p: p.is_file() and p.name in PROCESSED_FILES,
+    "preprocessing/campuspath_prep": lambda p: p.is_file() and p.suffix == ".py",
 }
+ACCEPTED_CJS = {"tests/oracle/reference_oracle.cjs"}
+ACCEPTED_TOP = {"engine": {"README.md", "CMakeLists.txt", "src", "include", "tests", "third_party", "build"},
+                "frontend": {"README.md"}}
 
 
 def results_hash():
@@ -520,13 +529,15 @@ def step_b():
         allowed = STEP_C_ALLOWED.get(d, lambda p: False)
         extra = ([p.name for p in (ROOT / d).iterdir() if p.name != ".gitkeep" and not allowed(p)]
                  if (ROOT / d).is_dir() else ["<missing dir>"])
-        label = "accepted Step C deliverables allowed" if d in STEP_C_ALLOWED else "nothing allowed"
-        r.check("no premature Step D/E/F files in %s (%s)" % (d, label), not extra, extra)
-    cjs = [str(p) for p in ROOT.rglob("*.cjs") if "reference" not in p.parts and "iitk-3d-map-main" not in p.parts]
-    r.check("no Node scripts (*.cjs, package.json) created", not cjs and not (ROOT / "package.json").exists(), cjs)
-    for d in ("engine", "frontend"):
+        label = "accepted deliverables allowed" if d in STEP_C_ALLOWED else "nothing allowed"
+        r.check("no unexpected files in %s (%s)" % (d, label), not extra, extra)
+    cjs = [p.relative_to(ROOT).as_posix() for p in ROOT.rglob("*.cjs")
+           if "reference" not in p.parts and "iitk-3d-map-main" not in p.parts and "node_modules" not in p.parts]
+    cjs = [c for c in cjs if c not in ACCEPTED_CJS]
+    r.check("no unexpected Node scripts (*.cjs, root package.json)", not cjs and not (ROOT / "package.json").exists(), cjs)
+    for d, ok in ACCEPTED_TOP.items():
         names = sorted(p.name for p in (ROOT / d).iterdir())
-        r.check("%s/ still only the placeholder README" % d, names == ["README.md"], names)
+        r.check("%s/ contains only accepted entries" % d, set(names) <= ok and "README.md" in names, names)
 
     # ---- git safety
     initial = meta.get("initial_commit", "")
@@ -606,11 +617,11 @@ def step_c():
 
     # scope and git
     for d in ("tests/oracle", "data/processed", "preprocessing/campuspath_prep"):
-        extra = [p.name for p in (ROOT / d).iterdir() if p.name != ".gitkeep"]
-        r.check("no Step D/E files yet in " + d, not extra, extra)
-    for d in ("engine", "frontend"):
+        extra = [p.name for p in (ROOT / d).iterdir() if p.name != ".gitkeep" and not STEP_C_ALLOWED[d](p)]
+        r.check("no unexpected files in %s (accepted deliverables allowed)" % d, not extra, extra)
+    for d, ok in ACCEPTED_TOP.items():
         names = sorted(p.name for p in (ROOT / d).iterdir())
-        r.check("%s/ still only the placeholder README" % d, names == ["README.md"], names)
+        r.check("%s/ contains only accepted entries" % d, set(names) <= ok and "README.md" in names, names)
     rc, staged = git("diff", "--cached", "--name-only")
     r.check("nothing staged", staged == "", staged)
     rc, mod = git("diff", "--name-only")

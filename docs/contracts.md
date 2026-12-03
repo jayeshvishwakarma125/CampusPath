@@ -38,7 +38,7 @@ Files: schemas in `contracts/schemas/` (JSON Schema draft 2020-12), types in `co
 | Components | `sc<k>`, `rc<k>` | ordered by node count descending, ties by smallest node ID string; `rc0` = main routable component |
 | Blocked rule | `closed_<k>`, `noentry_<k>` | index in the reference `CLOSED` / `NOENTRY` list (notes §2) |
 
-Runtime-added buildings (Hall 12/13, notes §3) have no `campus.json` index: `record_origin = runtime_added` and the index is their position in the effective (post-`data.js`) building array. See open question in the Step C report.
+Runtime-added buildings (Hall 12/13, notes §3) have no `campus.json` index: `record_origin = runtime_added` and the index is `613 + k` (613 = number of `campus.json` buildings, k from 0 in `data.js` insertion order). `campus.json` indices are never changed, so the two ranges cannot collide.
 
 ## 3. Component model (plan §3)
 
@@ -49,10 +49,11 @@ Runtime-added buildings (Hall 12/13, notes §3) have no `campus.json` index: `re
 
 ## 4. Snapping
 
-* Snap targets are unblocked, snappable (non-corridor) edges; closest point with `t` clamped to [0, 1] measured from `edge.from`; connectors may not strictly cross a no-entry line (notes §2).
+* Snap targets are unblocked, snappable (non-corridor) edges in **all** routable components (not only `rc0`); closest point with `t` clamped to [0, 1] measured from `edge.from`; connectors may not strictly cross a no-entry line (notes §2).
 * **No hard snap limit** (the reference has none, notes §7). Every location stays routable when an edge is found.
 * `status`: `snapped` (a walkable segment was found), `no_eligible_edge`, `blocked_by_no_entry`, `non_main_routable_component` (snapped edge is not in `rc0`).
-* `warnings`: `far_from_network` (distance above the configurable, informational review threshold, default 75 m), `closer_edge_in_non_main_routable_component` (a nearer edge exists outside `rc0`; 7 real cases, notes §7), `multiple_entrances`.
+* `non_main_routable_component` locations stay routable to other points in the **same** routable component; a route to a different component is `UNREACHABLE`. Components are never joined.
+* `warnings`: `far_from_network` (distance above the configurable, informational review threshold, default 75 m), `multiple_entrances`.
 * `method`: `anchor_nearest_edge` (no entrance known, `provisional = true`, plan Step E item 16) or `entrance_nearest_edge` (one snap per entrance in `entrance_snaps`, same order as `entrances`; the primary `snap` is the smallest snap distance, documented as nearest-by-snap, not nearest-by-route). `entrance_nearest_edge` is a **derived implementation value**: the plan requires per-entrance snaps but names no method for them, and the reference itself never snaps entrances (it snaps the label anchor, or the Girls Hall 6 `GATES` points).
 * **Request-local virtual snap points get no node ID.** A snap point is identified by `edge_id` + `t` (in `snap`, `route.from` / `route.to` and `segments`). Events reference graph nodes only: start seeds are `push` events on the two endpoints of the snapped edge (reference behaviour, notes §2), and `reach` / `path` name graph nodes. **Known conflict:** the event contract cannot represent a virtual point itself, so a route whose start and end lie on the same edge (no graph node in between) has no `reach` node and an empty `path`. This is left for the owner to decide; no new ID pattern was introduced.
 * **A snap never proves a valid entrance connection.**
@@ -135,9 +136,17 @@ Envelopes: success `{ok: true, data, meta: {contract_version}}`; error `{ok: fal
 ## 11. Deviations from the plan
 
 1. **No hard snap limit.** The plan had a snap status for locations beyond the distance threshold and treated 75 m as a hard limit (plan Step C snap statuses, Step E item 17). The reference has no limit (notes §7), so that status is dropped: 75 m is now an informational review threshold that only adds the warning `far_from_network`, and the location stays routable. `max_snap_distance_m` defaults to `null` (no limit) instead of 75; `SNAP_TOO_FAR` applies only when the caller sets a limit. Step E config should name the value `snap_review_threshold_m`.
-2. **Main-component wording.** The plan's snap status for a location whose only nearby edge lies outside the main routable component is renamed to `non_main_routable_component`, and the plan's warning for "a nearer edge exists outside the main component" is renamed to `closer_edge_in_non_main_routable_component`. Behaviour is unchanged; only the names now say "non-main routable component".
+2. **Main-component wording.** The plan's snap status for a location whose nearest edge lies outside the main routable component is renamed to `non_main_routable_component`. The plan's warning for "a nearer edge exists outside the main component" was removed in Session 1 (see Change log).
 3. **Location ID source excludes `util`** (plan §3.1 lists it): util records are not destinations in the reference (notes §10 item 2).
 4. **`lv` / `b`** appear only as nullable `edge.source.level` and `edge.source.bridge_flag`: ignored by the reference router; meaning unknown; no routing semantics (notes §5).
+
+## Change log
+
+| Session | Change | Reason |
+|---|---|---|
+| 1 / M1 | Runtime-added building index is `613 + k` (was: position in the post-`data.js` array). | The old scheme was deterministic but could overlap `campus.json` indices 604–612. |
+| 1 / M1 | Snap candidates span all routable components; status `non_main_routable_component` = snapped edge outside `rc0`, routable within its own component. | Owner decision: never restrict to `rc0`, never join components. |
+| 1 / M1 | Warning `closer_edge_in_non_main_routable_component` removed from the enum. | With global-nearest snapping it can never occur. |
 
 ## 12. Field tables (generated)
 
@@ -253,8 +262,8 @@ Envelopes: success `{ok: true, data, meta: {contract_version}}`; error `{ok: fal
 | `point` | ref point | yes | yes | Snapped point on the edge. |
 | `distance_m` | number | yes | yes | Distance from the query point to the snapped point, metres. |
 | `routable_component_id` | ref routable_component_id | yes | yes | Routable component of the snapped edge. |
-| `status` | string enum: "snapped", "no_eligible_edge", "blocked_by_no_entry", "non_main_routable_component" | yes | no | Snap outcome. snapped only means a walkable segment was found; never proves a valid entrance connection. |
-| `warnings` | array of string enum: "far_from_network", "closer_edge_in_non_main_routable_component", "multiple_entrances" | yes | no | Informational warnings. |
+| `status` | string enum: "snapped", "no_eligible_edge", "blocked_by_no_entry", "non_main_routable_component" | yes | no | Snap outcome; candidates span all routable components. snapped = edge in rc0; non_main_routable_component = edge in another component (routable only within that component). Never proves a valid entrance connection. |
+| `warnings` | array of string enum: "far_from_network", "multiple_entrances" | yes | no | Informational warnings. |
 
 **location#/$defs/alias** — A search alias.
 
@@ -268,7 +277,7 @@ Envelopes: success `{ok: true, data, meta: {contract_version}}`; error `{ok: fal
 | Field | Type | Required | Nullable | Description |
 |---|---|---|---|---|
 | `record_type` | string enum: "place", "building", "info" | yes | no | Source array. |
-| `record_index` | integer | yes | no | Index in the source array (runtime_added: index in the effective array). |
+| `record_index` | integer | yes | no | Index in the source array; runtime_added buildings use len(campus.json buildings) + k, k from 0 in data.js insertion order. |
 | `record_origin` | string enum: "campus_json", "runtime_added" | yes | no | campus_json, or runtime_added by reference data.js. |
 
 **location#/$defs/source** — Provenance of a location.

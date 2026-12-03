@@ -1,0 +1,454 @@
+{
+ "contract_version": "1.0.0",
+ "dataset_sha256": "cc7c6565112d31eecb588aaece96ba9f8005b350b24f8ae8b9b300aa89dfd035",
+ "rules": [
+  {
+   "id": "closed_0",
+   "type": "closed",
+   "index": 0,
+   "polyline": [
+    -904,
+    435,
+    -908,
+    436,
+    -911,
+    442,
+    -910,
+    675,
+    -908,
+    1024
+   ],
+   "description": "road west of Halls 9, 10, 11",
+   "edge_count": 4
+  },
+  {
+   "id": "closed_1",
+   "type": "closed",
+   "index": 1,
+   "polyline": [
+    -910,
+    675,
+    -744,
+    673
+   ],
+   "description": "road south of Hall 9",
+   "edge_count": 1
+  },
+  {
+   "id": "closed_2",
+   "type": "closed",
+   "index": 2,
+   "polyline": [
+    68.1,
+    587.7,
+    -1.6,
+    586.2,
+    -170.4,
+    587.6,
+    -190.4,
+    587.8
+   ],
+   "description": "road south of the Institute Sports Stadium",
+   "edge_count": 3
+  },
+  {
+   "id": "closed_3",
+   "type": "closed",
+   "index": 3,
+   "polyline": [
+    -1030,
+    186,
+    -1028,
+    248,
+    -998,
+    252,
+    -980,
+    252,
+    -850,
+    245
+   ],
+   "description": "loop road around Visitor's Hostel 2 (west and south side)",
+   "edge_count": 4
+  },
+  {
+   "id": "closed_4",
+   "type": "closed",
+   "index": 4,
+   "polyline": [
+    -891,
+    252,
+    -855,
+    252,
+    -846,
+    251,
+    -839,
+    247,
+    -829,
+    237,
+    -822,
+    231,
+    -816,
+    230,
+    -786,
+    225,
+    -787,
+    199,
+    -786,
+    196,
+    -785,
+    194
+   ],
+   "description": "road north of Hall 13",
+   "edge_count": 10
+  },
+  {
+   "id": "closed_5",
+   "type": "closed",
+   "index": 5,
+   "polyline": [
+    -574,
+    171,
+    -572,
+    264,
+    -574,
+    270,
+    -577,
+    275,
+    -582,
+    278,
+    -671,
+    327,
+    -706,
+    346,
+    -712,
+    355,
+    -714,
+    362,
+    -714,
+    372,
+    -714,
+    385
+   ],
+   "description": "Hall 5 back connector road (east of Hall 12)",
+   "edge_count": 10
+  },
+  {
+   "id": "closed_6",
+   "type": "closed",
+   "index": 6,
+   "polyline": [
+    -226,
+    -652,
+    -220,
+    -761
+   ],
+   "description": "airstrip chauraha: always closed towards the airstrip",
+   "edge_count": 0
+  },
+  {
+   "id": "noentry_0",
+   "type": "noentry",
+   "index": 0,
+   "polyline": [
+    -738,
+    600,
+    -738,
+    800
+   ],
+   "description": "Hall 7, west side",
+   "edge_count": 0
+  },
+  {
+   "id": "noentry_1",
+   "type": "noentry",
+   "index": 1,
+   "polyline": [
+    -735,
+    815,
+    -735,
+    1015
+   ],
+   "description": "Hall 8, west side",
+   "edge_count": 1
+  },
+  {
+   "id": "noentry_2",
+   "type": "noentry",
+   "index": 2,
+   "polyline": [
+    50,
+    790,
+    50,
+    960
+   ],
+   "description": "Girls Hall 6, east side",
+   "edge_count": 0
+  },
+  {
+   "id": "noentry_3",
+   "type": "noentry",
+   "index": 3,
+   "polyline": [
+    -391,
+    240,
+    -391,
+    300
+   ],
+   "description": "academic area, from 6th Avenue near Biological Sciences",
+   "edge_count": 1
+  },
+  {
+   "id": "noentry_4",
+   "type": "noentry",
+   "index": 4,
+   "polyline": [
+    -566,
+    488,
+    -566,
+    625
+   ],
+   "description": "Hall 3, west side",
+   "edge_count": 0
+  }
+ ],
+ "blocked_edges": [
+  {
+   "edge_id": "e_12_0",
+   "blocked_reason": {
+    "rule": "closed_2",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_12_1",
+   "blocked_reason": {
+    "rule": "closed_2",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_12_2",
+   "blocked_reason": {
+    "rule": "closed_2",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_139_3",
+   "blocked_reason": {
+    "rule": "closed_4",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_139_4",
+   "blocked_reason": {
+    "rule": "closed_4",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_139_5",
+   "blocked_reason": {
+    "rule": "closed_4",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_140_0",
+   "blocked_reason": {
+    "rule": "closed_4",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_140_1",
+   "blocked_reason": {
+    "rule": "closed_4",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_140_2",
+   "blocked_reason": {
+    "rule": "closed_4",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_140_3",
+   "blocked_reason": {
+    "rule": "closed_4",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_140_4",
+   "blocked_reason": {
+    "rule": "closed_4",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_140_5",
+   "blocked_reason": {
+    "rule": "closed_4",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_140_6",
+   "blocked_reason": {
+    "rule": "closed_4",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_29_2",
+   "blocked_reason": {
+    "rule": "closed_0",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_29_3",
+   "blocked_reason": {
+    "rule": "closed_0",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_29_4",
+   "blocked_reason": {
+    "rule": "closed_0",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_29_5",
+   "blocked_reason": {
+    "rule": "closed_0",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_42_0",
+   "blocked_reason": {
+    "rule": "closed_5",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_42_1",
+   "blocked_reason": {
+    "rule": "closed_5",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_42_2",
+   "blocked_reason": {
+    "rule": "closed_5",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_42_3",
+   "blocked_reason": {
+    "rule": "closed_5",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_42_4",
+   "blocked_reason": {
+    "rule": "closed_5",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_42_5",
+   "blocked_reason": {
+    "rule": "closed_5",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_42_6",
+   "blocked_reason": {
+    "rule": "closed_5",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_42_7",
+   "blocked_reason": {
+    "rule": "closed_5",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_42_8",
+   "blocked_reason": {
+    "rule": "closed_5",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_42_9",
+   "blocked_reason": {
+    "rule": "closed_5",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_570_0",
+   "blocked_reason": {
+    "rule": "noentry_3",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_65_0",
+   "blocked_reason": {
+    "rule": "noentry_1",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_807_3",
+   "blocked_reason": {
+    "rule": "closed_3",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_807_4",
+   "blocked_reason": {
+    "rule": "closed_3",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_807_5",
+   "blocked_reason": {
+    "rule": "closed_3",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_807_6",
+   "blocked_reason": {
+    "rule": "closed_3",
+    "basis": "reference_hardcoded"
+   }
+  },
+  {
+   "edge_id": "e_85_0",
+   "blocked_reason": {
+    "rule": "closed_1",
+    "basis": "reference_hardcoded"
+   }
+  }
+ ]
+}

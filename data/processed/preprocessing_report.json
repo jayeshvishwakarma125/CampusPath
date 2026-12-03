@@ -1,0 +1,1044 @@
+{
+ "contract_version": "1.0.0",
+ "dataset_sha256": "cc7c6565112d31eecb588aaece96ba9f8005b350b24f8ae8b9b300aa89dfd035",
+ "config": {
+  "snap_review_threshold_m": 75,
+  "walk_speed_mps": {
+   "default": 1.3,
+   "steps": 0.55,
+   "corridor": 1.15
+  },
+  "access_walk_speed_mps": 1.3,
+  "eligible_road_types": [
+   "corridor",
+   "crossing",
+   "cycleway",
+   "footway",
+   "living_street",
+   "path",
+   "pedestrian",
+   "primary",
+   "primary_link",
+   "residential",
+   "secondary",
+   "secondary_link",
+   "service",
+   "steps",
+   "tertiary",
+   "tertiary_link",
+   "track",
+   "trunk",
+   "trunk_link",
+   "unclassified"
+  ],
+  "excluded_road_types": [
+   "runway",
+   "taxiway"
+  ],
+  "closed_match_tolerance_m": 2.5,
+  "entrance_building_tolerance_m": 3.0,
+  "near_miss_threshold_m": 1.5,
+  "merge_name_distance_m": 30.0,
+  "coordinate_round_digits": 3,
+  "snap_grid_cell_m": 50.0
+ },
+ "checksums": {
+  "data/original/campus.json": "cc7c6565112d31eecb588aaece96ba9f8005b350b24f8ae8b9b300aa89dfd035"
+ },
+ "skipped_segments": [
+  {
+   "edge_id": "e_1110_2",
+   "reason": "same_node"
+  }
+ ],
+ "near_miss_pairs": [
+  {
+   "node_a": "n_-2102_2702",
+   "node_b": "n_-2116_2707",
+   "distance_m": 1.487,
+   "routable_component_a": "rc0",
+   "routable_component_b": "rc22"
+  },
+  {
+   "node_a": "n_-2219_2721",
+   "node_b": "n_-2221_2707",
+   "distance_m": 1.414,
+   "routable_component_a": "rc0",
+   "routable_component_b": "rc22"
+  },
+  {
+   "node_a": "n_-244_2631",
+   "node_b": "n_-255_2626",
+   "distance_m": 1.208,
+   "routable_component_a": "rc19",
+   "routable_component_b": "rc0"
+  }
+ ],
+ "duplicate_names": [
+  {
+   "key": "domino s",
+   "location_ids": [
+    "loc_place_124",
+    "loc_place_68"
+   ]
+  },
+  {
+   "key": "flight lab",
+   "location_ids": [
+    "loc_building_5",
+    "loc_place_18"
+   ]
+  },
+  {
+   "key": "girls hall 1",
+   "location_ids": [
+    "loc_building_580",
+    "loc_place_38"
+   ]
+  },
+  {
+   "key": "icici bank",
+   "location_ids": [
+    "loc_place_103",
+    "loc_place_56"
+   ]
+  },
+  {
+   "key": "technopark",
+   "location_ids": [
+    "loc_building_345",
+    "loc_building_509"
+   ]
+  },
+  {
+   "key": "union bank india",
+   "location_ids": [
+    "loc_place_53",
+    "loc_place_55"
+   ]
+  },
+  {
+   "key": "visitor hostel",
+   "location_ids": [
+    "loc_building_582",
+    "loc_place_4"
+   ]
+  },
+  {
+   "key": "visitor s hostel 2 international hostel",
+   "location_ids": [
+    "loc_building_575",
+    "loc_place_132"
+   ]
+  }
+ ],
+ "merge_decisions": [
+  {
+   "primary_id": "loc_building_583",
+   "merged_from": [
+    "loc_place_2"
+   ]
+  },
+  {
+   "primary_id": "loc_building_586",
+   "merged_from": [
+    "loc_place_96"
+   ]
+  },
+  {
+   "primary_id": "loc_building_587",
+   "merged_from": [
+    "loc_place_81"
+   ]
+  },
+  {
+   "primary_id": "loc_building_588",
+   "merged_from": [
+    "loc_place_78"
+   ]
+  },
+  {
+   "primary_id": "loc_building_589",
+   "merged_from": [
+    "loc_place_113"
+   ]
+  },
+  {
+   "primary_id": "loc_building_592",
+   "merged_from": [
+    "loc_place_75"
+   ]
+  },
+  {
+   "primary_id": "loc_building_593",
+   "merged_from": [
+    "loc_place_162"
+   ]
+  },
+  {
+   "primary_id": "loc_info_100",
+   "merged_from": [
+    "loc_place_150"
+   ]
+  },
+  {
+   "primary_id": "loc_info_98",
+   "merged_from": [
+    "loc_place_149"
+   ]
+  }
+ ],
+ "unmatched_info": [
+  {
+   "record_index": 3,
+   "name": "Indian Institute of Technology Kanpur"
+  },
+  {
+   "record_index": 4,
+   "name": "Faculty Building Parking"
+  },
+  {
+   "record_index": 11,
+   "name": "Hall of Residence 14"
+  },
+  {
+   "record_index": 30,
+   "name": "Shopping Center Parking Lot"
+  },
+  {
+   "record_index": 33,
+   "name": "Type 2 community center parking lot"
+  },
+  {
+   "record_index": 38,
+   "name": "H.R. Kadim Diwan Building"
+  },
+  {
+   "record_index": 40,
+   "name": "Hockey Field"
+  },
+  {
+   "record_index": 44,
+   "name": "Counselling Service"
+  },
+  {
+   "record_index": 45,
+   "name": "Faculty Building Annexe"
+  },
+  {
+   "record_index": 52,
+   "name": "Hall of Residence for Girls 1"
+  },
+  {
+   "record_index": 63,
+   "name": "Mehta Family Centre for Engineering in Medicine"
+  },
+  {
+   "record_index": 65,
+   "name": "IIT Kanpur"
+  },
+  {
+   "record_index": 76,
+   "name": "Old Sports Complex Gym"
+  },
+  {
+   "record_index": 102,
+   "name": "Lecture Hall Complex Office Staff"
+  },
+  {
+   "record_index": 103,
+   "name": "Lecture Hall Complex Office Staff"
+  },
+  {
+   "record_index": 136,
+   "name": "IITK Academic Area Corridors"
+  },
+  {
+   "record_index": 137,
+   "name": "IITK Academic Area Corridors"
+  },
+  {
+   "record_index": 138,
+   "name": "IITK Academic Area Corridors"
+  },
+  {
+   "record_index": 139,
+   "name": "IITK Academic Area Corridors"
+  },
+  {
+   "record_index": 140,
+   "name": "IITK Academic Area Corridors"
+  },
+  {
+   "record_index": 141,
+   "name": "IITK Academic Area Corridors"
+  },
+  {
+   "record_index": 142,
+   "name": "Line 1 – IIT Kanpur to Naubasta"
+  },
+  {
+   "record_index": 143,
+   "name": "Orange Line"
+  },
+  {
+   "record_index": 144,
+   "name": "Orange Line"
+  },
+  {
+   "record_index": 147,
+   "name": "IITK Academic Area Corridors"
+  },
+  {
+   "record_index": 148,
+   "name": "IITK Academic Area Corridors"
+  },
+  {
+   "record_index": 149,
+   "name": "IITK Academic Area Corridors"
+  },
+  {
+   "record_index": 150,
+   "name": "IITK Academic Area Corridors"
+  },
+  {
+   "record_index": 153,
+   "name": "IITK Academic Area Corridors"
+  },
+  {
+   "record_index": 154,
+   "name": "IITK Academic Area Corridors"
+  },
+  {
+   "record_index": 172,
+   "name": "IIT Kanpur"
+  },
+  {
+   "record_index": 175,
+   "name": "IIT Kanpur"
+  },
+  {
+   "record_index": 176,
+   "name": "IIT Kanpur"
+  },
+  {
+   "record_index": 200,
+   "name": "Hall 5 Laundry Room"
+  },
+  {
+   "record_index": 234,
+   "name": "residentail playground"
+  }
+ ],
+ "locations_far_from_network": [
+  {
+   "location_id": "loc_building_106",
+   "distance_m": 91.12
+  },
+  {
+   "location_id": "loc_building_216",
+   "distance_m": 76.551
+  },
+  {
+   "location_id": "loc_building_227",
+   "distance_m": 76.393
+  },
+  {
+   "location_id": "loc_building_367",
+   "distance_m": 86.912
+  },
+  {
+   "location_id": "loc_building_399",
+   "distance_m": 84.577
+  },
+  {
+   "location_id": "loc_building_480",
+   "distance_m": 87.947
+  },
+  {
+   "location_id": "loc_building_82",
+   "distance_m": 100.42
+  },
+  {
+   "location_id": "loc_building_84",
+   "distance_m": 91.537
+  },
+  {
+   "location_id": "loc_building_86",
+   "distance_m": 86.19
+  },
+  {
+   "location_id": "loc_building_88",
+   "distance_m": 78.0
+  },
+  {
+   "location_id": "loc_place_1",
+   "distance_m": 77.815
+  },
+  {
+   "location_id": "loc_place_151",
+   "distance_m": 77.815
+  },
+  {
+   "location_id": "loc_place_16",
+   "distance_m": 215.77
+  },
+  {
+   "location_id": "loc_place_21",
+   "distance_m": 109.91
+  },
+  {
+   "location_id": "loc_place_30",
+   "distance_m": 78.698
+  },
+  {
+   "location_id": "loc_place_31",
+   "distance_m": 78.392
+  },
+  {
+   "location_id": "loc_place_32",
+   "distance_m": 99.343
+  },
+  {
+   "location_id": "loc_place_33",
+   "distance_m": 88.932
+  },
+  {
+   "location_id": "loc_place_41",
+   "distance_m": 98.803
+  },
+  {
+   "location_id": "loc_place_67",
+   "distance_m": 85.557
+  }
+ ],
+ "locations_non_main_routable_component": [
+  "loc_building_213",
+  "loc_building_360",
+  "loc_building_586",
+  "loc_info_25",
+  "loc_info_27",
+  "loc_place_145",
+  "loc_place_20",
+  "loc_place_38"
+ ],
+ "locations_provisional_snap": [
+  "loc_building_0",
+  "loc_building_103",
+  "loc_building_104",
+  "loc_building_105",
+  "loc_building_106",
+  "loc_building_107",
+  "loc_building_108",
+  "loc_building_109",
+  "loc_building_110",
+  "loc_building_123",
+  "loc_building_126",
+  "loc_building_150",
+  "loc_building_156",
+  "loc_building_177",
+  "loc_building_195",
+  "loc_building_211",
+  "loc_building_213",
+  "loc_building_214",
+  "loc_building_215",
+  "loc_building_216",
+  "loc_building_217",
+  "loc_building_218",
+  "loc_building_219",
+  "loc_building_220",
+  "loc_building_221",
+  "loc_building_222",
+  "loc_building_223",
+  "loc_building_224",
+  "loc_building_225",
+  "loc_building_226",
+  "loc_building_227",
+  "loc_building_228",
+  "loc_building_229",
+  "loc_building_230",
+  "loc_building_231",
+  "loc_building_232",
+  "loc_building_233",
+  "loc_building_235",
+  "loc_building_236",
+  "loc_building_266",
+  "loc_building_267",
+  "loc_building_287",
+  "loc_building_288",
+  "loc_building_290",
+  "loc_building_291",
+  "loc_building_293",
+  "loc_building_294",
+  "loc_building_296",
+  "loc_building_297",
+  "loc_building_299",
+  "loc_building_3",
+  "loc_building_310",
+  "loc_building_319",
+  "loc_building_321",
+  "loc_building_322",
+  "loc_building_323",
+  "loc_building_324",
+  "loc_building_325",
+  "loc_building_334",
+  "loc_building_336",
+  "loc_building_337",
+  "loc_building_338",
+  "loc_building_344",
+  "loc_building_345",
+  "loc_building_357",
+  "loc_building_359",
+  "loc_building_360",
+  "loc_building_361",
+  "loc_building_362",
+  "loc_building_363",
+  "loc_building_364",
+  "loc_building_365",
+  "loc_building_366",
+  "loc_building_367",
+  "loc_building_368",
+  "loc_building_369",
+  "loc_building_39",
+  "loc_building_399",
+  "loc_building_4",
+  "loc_building_40",
+  "loc_building_41",
+  "loc_building_47",
+  "loc_building_480",
+  "loc_building_481",
+  "loc_building_482",
+  "loc_building_486",
+  "loc_building_487",
+  "loc_building_488",
+  "loc_building_489",
+  "loc_building_496",
+  "loc_building_5",
+  "loc_building_509",
+  "loc_building_570",
+  "loc_building_571",
+  "loc_building_573",
+  "loc_building_575",
+  "loc_building_578",
+  "loc_building_580",
+  "loc_building_582",
+  "loc_building_583",
+  "loc_building_586",
+  "loc_building_587",
+  "loc_building_588",
+  "loc_building_589",
+  "loc_building_592",
+  "loc_building_593",
+  "loc_building_613",
+  "loc_building_614",
+  "loc_building_615",
+  "loc_building_616",
+  "loc_building_617",
+  "loc_building_618",
+  "loc_building_619",
+  "loc_building_620",
+  "loc_building_623",
+  "loc_building_624",
+  "loc_building_625",
+  "loc_building_626",
+  "loc_building_627",
+  "loc_building_628",
+  "loc_building_629",
+  "loc_building_630",
+  "loc_building_66",
+  "loc_building_68",
+  "loc_building_71",
+  "loc_building_72",
+  "loc_building_74",
+  "loc_building_75",
+  "loc_building_76",
+  "loc_building_77",
+  "loc_building_78",
+  "loc_building_79",
+  "loc_building_80",
+  "loc_building_81",
+  "loc_building_82",
+  "loc_building_83",
+  "loc_building_84",
+  "loc_building_85",
+  "loc_building_86",
+  "loc_building_87",
+  "loc_building_88",
+  "loc_building_9",
+  "loc_building_90",
+  "loc_building_94",
+  "loc_building_95",
+  "loc_building_96",
+  "loc_building_97",
+  "loc_info_100",
+  "loc_info_104",
+  "loc_info_105",
+  "loc_info_106",
+  "loc_info_107",
+  "loc_info_108",
+  "loc_info_109",
+  "loc_info_110",
+  "loc_info_111",
+  "loc_info_112",
+  "loc_info_113",
+  "loc_info_114",
+  "loc_info_115",
+  "loc_info_116",
+  "loc_info_117",
+  "loc_info_118",
+  "loc_info_119",
+  "loc_info_120",
+  "loc_info_121",
+  "loc_info_122",
+  "loc_info_123",
+  "loc_info_124",
+  "loc_info_125",
+  "loc_info_126",
+  "loc_info_127",
+  "loc_info_156",
+  "loc_info_23",
+  "loc_info_24",
+  "loc_info_25",
+  "loc_info_26",
+  "loc_info_27",
+  "loc_info_28",
+  "loc_info_98",
+  "loc_place_0",
+  "loc_place_1",
+  "loc_place_10",
+  "loc_place_100",
+  "loc_place_101",
+  "loc_place_102",
+  "loc_place_103",
+  "loc_place_104",
+  "loc_place_105",
+  "loc_place_106",
+  "loc_place_107",
+  "loc_place_108",
+  "loc_place_109",
+  "loc_place_11",
+  "loc_place_110",
+  "loc_place_111",
+  "loc_place_112",
+  "loc_place_114",
+  "loc_place_115",
+  "loc_place_116",
+  "loc_place_117",
+  "loc_place_118",
+  "loc_place_119",
+  "loc_place_12",
+  "loc_place_120",
+  "loc_place_121",
+  "loc_place_122",
+  "loc_place_123",
+  "loc_place_124",
+  "loc_place_125",
+  "loc_place_126",
+  "loc_place_127",
+  "loc_place_128",
+  "loc_place_129",
+  "loc_place_13",
+  "loc_place_130",
+  "loc_place_131",
+  "loc_place_132",
+  "loc_place_133",
+  "loc_place_134",
+  "loc_place_135",
+  "loc_place_136",
+  "loc_place_137",
+  "loc_place_138",
+  "loc_place_139",
+  "loc_place_14",
+  "loc_place_140",
+  "loc_place_141",
+  "loc_place_142",
+  "loc_place_143",
+  "loc_place_144",
+  "loc_place_145",
+  "loc_place_146",
+  "loc_place_15",
+  "loc_place_151",
+  "loc_place_152",
+  "loc_place_153",
+  "loc_place_154",
+  "loc_place_155",
+  "loc_place_156",
+  "loc_place_157",
+  "loc_place_158",
+  "loc_place_159",
+  "loc_place_16",
+  "loc_place_160",
+  "loc_place_161",
+  "loc_place_163",
+  "loc_place_164",
+  "loc_place_165",
+  "loc_place_166",
+  "loc_place_167",
+  "loc_place_17",
+  "loc_place_18",
+  "loc_place_19",
+  "loc_place_20",
+  "loc_place_21",
+  "loc_place_22",
+  "loc_place_23",
+  "loc_place_24",
+  "loc_place_25",
+  "loc_place_26",
+  "loc_place_27",
+  "loc_place_28",
+  "loc_place_29",
+  "loc_place_3",
+  "loc_place_30",
+  "loc_place_31",
+  "loc_place_32",
+  "loc_place_33",
+  "loc_place_34",
+  "loc_place_35",
+  "loc_place_36",
+  "loc_place_37",
+  "loc_place_38",
+  "loc_place_39",
+  "loc_place_4",
+  "loc_place_40",
+  "loc_place_41",
+  "loc_place_42",
+  "loc_place_43",
+  "loc_place_44",
+  "loc_place_45",
+  "loc_place_47",
+  "loc_place_48",
+  "loc_place_49",
+  "loc_place_5",
+  "loc_place_50",
+  "loc_place_51",
+  "loc_place_52",
+  "loc_place_53",
+  "loc_place_54",
+  "loc_place_55",
+  "loc_place_56",
+  "loc_place_57",
+  "loc_place_58",
+  "loc_place_59",
+  "loc_place_6",
+  "loc_place_60",
+  "loc_place_61",
+  "loc_place_62",
+  "loc_place_63",
+  "loc_place_64",
+  "loc_place_65",
+  "loc_place_66",
+  "loc_place_67",
+  "loc_place_68",
+  "loc_place_69",
+  "loc_place_7",
+  "loc_place_70",
+  "loc_place_71",
+  "loc_place_72",
+  "loc_place_73",
+  "loc_place_74",
+  "loc_place_76",
+  "loc_place_77",
+  "loc_place_79",
+  "loc_place_8",
+  "loc_place_80",
+  "loc_place_82",
+  "loc_place_83",
+  "loc_place_84",
+  "loc_place_85",
+  "loc_place_86",
+  "loc_place_87",
+  "loc_place_88",
+  "loc_place_89",
+  "loc_place_9",
+  "loc_place_90",
+  "loc_place_91",
+  "loc_place_92",
+  "loc_place_93",
+  "loc_place_94",
+  "loc_place_95",
+  "loc_place_97",
+  "loc_place_98",
+  "loc_place_99"
+ ],
+ "blocked_rules_matching_nothing": [
+  "closed_6",
+  "noentry_0",
+  "noentry_2",
+  "noentry_4"
+ ],
+ "alias_collisions": [
+  {
+   "key": "ael",
+   "location_ids": [
+    "loc_building_487",
+    "loc_place_131"
+   ]
+  },
+  {
+   "key": "ag",
+   "location_ids": [
+    "loc_place_17",
+    "loc_place_21"
+   ]
+  },
+  {
+   "key": "bs",
+   "location_ids": [
+    "loc_place_57",
+    "loc_place_65"
+   ]
+  },
+  {
+   "key": "cc",
+   "location_ids": [
+    "loc_building_230",
+    "loc_building_8",
+    "loc_place_142",
+    "loc_place_9"
+   ]
+  },
+  {
+   "key": "cs",
+   "location_ids": [
+    "loc_building_231",
+    "loc_building_233",
+    "loc_place_41",
+    "loc_place_79"
+   ]
+  },
+  {
+   "key": "cse",
+   "location_ids": [
+    "loc_building_128",
+    "loc_place_104"
+   ]
+  },
+  {
+   "key": "fab",
+   "location_ids": [
+    "loc_building_94",
+    "loc_building_95",
+    "loc_building_96",
+    "loc_building_97"
+   ]
+  },
+  {
+   "key": "fl",
+   "location_ids": [
+    "loc_building_5",
+    "loc_place_18"
+   ]
+  },
+  {
+   "key": "fs",
+   "location_ids": [
+    "loc_building_589",
+    "loc_place_101"
+   ]
+  },
+  {
+   "key": "gh1",
+   "location_ids": [
+    "loc_building_580",
+    "loc_place_38"
+   ]
+  },
+  {
+   "key": "h10b",
+   "location_ids": [
+    "loc_building_267",
+    "loc_building_324",
+    "loc_building_325"
+   ]
+  },
+  {
+   "key": "h11b",
+   "location_ids": [
+    "loc_building_321",
+    "loc_building_322",
+    "loc_building_323"
+   ]
+  },
+  {
+   "key": "h12b",
+   "location_ids": [
+    "loc_building_623",
+    "loc_building_624",
+    "loc_building_625",
+    "loc_building_626",
+    "loc_building_627",
+    "loc_building_628"
+   ]
+  },
+  {
+   "key": "h12bc",
+   "location_ids": [
+    "loc_place_37",
+    "loc_place_48"
+   ]
+  },
+  {
+   "key": "h13b",
+   "location_ids": [
+    "loc_building_613",
+    "loc_building_614",
+    "loc_building_615",
+    "loc_building_616",
+    "loc_building_617",
+    "loc_building_618"
+   ]
+  },
+  {
+   "key": "h14b",
+   "location_ids": [
+    "loc_building_39",
+    "loc_building_40",
+    "loc_building_41"
+   ]
+  },
+  {
+   "key": "h2b",
+   "location_ids": [
+    "loc_building_104",
+    "loc_building_105",
+    "loc_building_106",
+    "loc_building_107",
+    "loc_building_108",
+    "loc_building_109",
+    "loc_building_110"
+   ]
+  },
+  {
+   "key": "h5b",
+   "location_ids": [
+    "loc_building_214",
+    "loc_building_215",
+    "loc_building_222",
+    "loc_building_223",
+    "loc_building_224",
+    "loc_building_225",
+    "loc_building_226",
+    "loc_building_227",
+    "loc_building_228"
+   ]
+  },
+  {
+   "key": "h8b",
+   "location_ids": [
+    "loc_building_291",
+    "loc_building_71",
+    "loc_building_72",
+    "loc_building_74",
+    "loc_building_75",
+    "loc_building_76",
+    "loc_building_77",
+    "loc_building_79",
+    "loc_building_80"
+   ]
+  },
+  {
+   "key": "h9b",
+   "location_ids": [
+    "loc_building_81",
+    "loc_building_82",
+    "loc_building_83",
+    "loc_building_84",
+    "loc_building_85",
+    "loc_building_86",
+    "loc_building_87",
+    "loc_building_90"
+   ]
+  },
+  {
+   "key": "ib",
+   "location_ids": [
+    "loc_place_103",
+    "loc_place_56"
+   ]
+  },
+  {
+   "key": "nsc",
+   "location_ids": [
+    "loc_building_103",
+    "loc_building_221"
+   ]
+  },
+  {
+   "key": "osc",
+   "location_ids": [
+    "loc_building_583",
+    "loc_place_22"
+   ]
+  },
+  {
+   "key": "pc",
+   "location_ids": [
+    "loc_place_112",
+    "loc_place_163"
+   ]
+  },
+  {
+   "key": "pg",
+   "location_ids": [
+    "loc_place_1",
+    "loc_place_24"
+   ]
+  },
+  {
+   "key": "sl",
+   "location_ids": [
+    "loc_building_47",
+    "loc_place_107"
+   ]
+  },
+  {
+   "key": "ss",
+   "location_ids": [
+    "loc_building_586",
+    "loc_place_166"
+   ]
+  },
+  {
+   "key": "tcc",
+   "location_ids": [
+    "loc_info_23",
+    "loc_info_24",
+    "loc_info_25",
+    "loc_info_26",
+    "loc_info_27",
+    "loc_info_28"
+   ]
+  },
+  {
+   "key": "ubi",
+   "location_ids": [
+    "loc_place_53",
+    "loc_place_55"
+   ]
+  },
+  {
+   "key": "vh",
+   "location_ids": [
+    "loc_building_582",
+    "loc_place_4"
+   ]
+  },
+  {
+   "key": "vh2ih",
+   "location_ids": [
+    "loc_building_575",
+    "loc_place_132"
+   ]
+  }
+ ],
+ "warnings": [],
+ "known_limitations": [
+  "Coordinate scale unverified (reference formula only).",
+  "Walking times are estimates from reference speed constants, not measurements.",
+  "Closed and no-entry rules come from the reference author and are not independently verified.",
+  "The review threshold (far_from_network) does not validate an entrance connection.",
+  "Snapping considers all routable components; the reference snaps to the main component only.",
+  "lv and b fields are carried but have no routing semantics.",
+  "No wheelchair-accessibility claim; is_steps is a road-type flag only."
+ ]
+}

@@ -244,7 +244,7 @@
         },
         "status": {
           "type": "string",
-          "description": "Snap outcome. snapped only means a walkable segment was found; never proves a valid entrance connection.",
+          "description": "Snap outcome; candidates span all routable components. snapped = edge in rc0; non_main_routable_component = edge in another component (routable only within that component). Never proves a valid entrance connection.",
           "enum": [
             "snapped",
             "no_eligible_edge",
@@ -260,7 +260,6 @@
             "description": "Warning code.",
             "enum": [
               "far_from_network",
-              "closer_edge_in_non_main_routable_component",
               "multiple_entrances"
             ]
           }
@@ -319,7 +318,7 @@
         },
         "record_index": {
           "type": "integer",
-          "description": "Index in the source array (runtime_added: index in the effective array).",
+          "description": "Index in the source array; runtime_added buildings use len(campus.json buildings) + k, k from 0 in data.js insertion order.",
           "minimum": 0
         },
         "record_origin": {
