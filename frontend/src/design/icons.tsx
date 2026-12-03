@@ -38,6 +38,9 @@ const UI: Record<string, ReactNode> = {
   lab: <path d="M9.5 4h5M10.5 4v5.5L5.5 18a1.5 1.5 0 0 0 1.3 2h10.4a1.5 1.5 0 0 0 1.3-2l-5-8.5V4" />,
   arrowDown: <path d="M12 4.5v15M6 13.5l6 6 6-6" />,
   compare: <path d="M8 4v16M16 4v16M4 8h8M12 16h8" />,
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4" /></>,
+  moon: <path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z" />,
+  motion: <path d="M4 12h3l2-5 4 10 2-5h5" />,
 };
 
 export type IconName = keyof typeof UI;
@@ -75,15 +78,15 @@ export function Icon({ name, size = 20, className, style, title }: IconProps) {
 /** Category glyph: distinct shape per category, filled in the category colour with a 1.5px outline. */
 export function CategoryGlyph({ category, size = 16, filled = true }: { category: string; size?: number; filled?: boolean }) {
   const key = (category in CATEGORY_SHAPE ? category : "uncategorised") as CategoryKey;
-  const color = CATEGORY_HEX[key];
+  // theme-aware via CSS variables (tokens.css); the dark hex is the fallback
+  const color = key === "uncategorised" ? CATEGORY_HEX[key] : `var(--cat-${key}, ${CATEGORY_HEX[key]})`;
   return (
     <svg
       viewBox="0 0 24 24"
       width={size}
       height={size}
-      fill={filled ? color : "none"}
+      style={{ fill: filled ? color : "none", stroke: color }}
       fillOpacity={filled ? 0.9 : 0}
-      stroke={color}
       strokeWidth={1.5}
       strokeLinejoin="round"
       aria-hidden="true"

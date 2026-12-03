@@ -3,8 +3,12 @@
 import type { LocationSummary, Point, Route } from "../api";
 import { World } from "./world";
 import { CATEGORY_HEX, CATEGORY_SHAPE, type CategoryKey, type GlyphShape } from "../design/palette";
+import { LAB_COMPONENT_MAIN, MAP_PALETTES, type ThemeName } from "../design/mapPalette";
+import { getTheme } from "../design/theme";
+import { prefersReducedMotion } from "../design/motion";
+import { easeSettle } from "../design/easing";
 import { walkerDuration } from "../workspace/logic";
-import { componentColor, rampColor } from "../lab/labLogic";
+import { componentColor } from "../lab/labLogic";
 import { NEVER, TraceModel } from "./trace";
 
 export type MapMode = "select" | "pick-from" | "pick-to" | "block";
@@ -21,32 +25,54 @@ export interface MapCallbacks {
 
 export interface StepFocus { segments: Route["segments"] }
 
+/** Map colours for the active theme (shared by every MapView; see design/mapPalette.ts). */
 const C = {
-  bg: "#171A24",
-  area: "rgba(243,240,232,0.035)",
-  green: "rgba(197,243,107,0.07)",
-  water: "rgba(91,114,242,0.22)",
-  building: "#232736",
-  buildingEdge: "rgba(243,240,232,0.07)",
-  buildingHi: "rgba(91,114,242,0.45)",
-  buildingSel: "rgba(197,243,107,0.35)",
-  major: "rgba(243,240,232,0.5)",
-  minor: "rgba(243,240,232,0.26)",
-  foot: "rgba(243,240,232,0.16)",
-  steps: "rgba(229,193,76,0.55)",
-  closed: "rgba(239,100,97,0.45)",
-  blocked: "#EF6461",
-  route: "#C5F36B",
-  blue: "#5B72F2",
-  paper: "#F3F0E8",
-  midnight: "#171A24",
+  bg: "", area: "", green: "", water: "", building: "", buildingEdge: "", buildingHi: "", buildingSel: "",
+  casing: "", major: "", minor: "", foot: "", steps: "", closed: "", blocked: "",
+  route: "", routeCasing: "", blue: "", paper: "", midnight: "",
+  ramp: ["", "", ""] as [string, string, string], cats: {} as Record<string, string>, compMain: "",
 };
+let paletteTheme: ThemeName | null = null;
+
+/** Fills C for a theme. "paper" is the ink that contrasts with the ground; "midnight" is its halo. */
+function applyPalette(t: ThemeName) {
+  if (paletteTheme === t) return;
+  paletteTheme = t;
+  const m = MAP_PALETTES[t];
+  const dark = t === "dark";
+  Object.assign(C, {
+    bg: m.ground,
+    area: dark ? "rgba(243,240,232,0.035)" : "rgba(23,26,36,0.045)",
+    green: m.green, water: m.water, building: m.buildingFill, buildingEdge: m.buildingEdge,
+    buildingHi: dark ? "rgba(91,114,242,0.45)" : "rgba(74,95,214,0.32)",
+    buildingSel: dark ? "rgba(197,243,107,0.35)" : "rgba(197,243,107,0.6)",
+    casing: m.roadCasing, major: m.roadTier1, minor: m.roadTier2, foot: m.roadTier3, steps: m.steps,
+    closed: dark ? "rgba(255,92,92,0.5)" : "rgba(217,54,54,0.55)", blocked: m.blocked,
+    route: m.routeCore, routeCasing: m.routeCasing, blue: dark ? "#5B72F2" : "#4A5FD6",
+    paper: m.label, midnight: m.labelHalo, ramp: m.ramp, cats: { ...CATEGORY_HEX, ...m.categories }, compMain: LAB_COMPONENT_MAIN[t],
+  });
+}
+applyPalette(getTheme());
+
+/** Colour with alpha, from #RRGGBB. */
+function alpha(hex: string, a: number) {
+  const h = hex.replace("#", "");
+  return `rgba(${parseInt(h.slice(0, 2), 16)},${parseInt(h.slice(2, 4), 16)},${parseInt(h.slice(4, 6), 16)},${a})`;
+}
+
+/** Sequential ramp over the theme's three stops. */
+function themeRamp(f: number) {
+  const st = C.ramp.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+  const x = Math.max(0, Math.min(1, f)) * 2, i = Math.min(1, Math.floor(x)), t = x - i;
+  const c = st[i].map((v, j) => Math.round(v + (st[i + 1][j] - v) * t));
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+
 
 const MIN_SCALE = 0.08;
 const MAX_SCALE = 14;
 
-const reducedMotion = () =>
-  typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const reducedMotion = () => prefersReducedMotion();
 
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
@@ -121,6 +147,35 @@ export class MapView {
     c.removeEventListener("pointercancel", this.onCancel);
     c.removeEventListener("pointerleave", this.onLeave);
     c.removeEventListener("wheel", this.onWheel);
+  }
+
+  private fade: { snap: HTMLCanvasElement; t0: number; dur: number } | null = null;
+
+  /** Switch the map palette. Camera, selection, route, blocks and trace are untouched; the old frame fades out. */
+  setTheme(t: ThemeName, animate = true) {
+    if (animate && !reducedMotion() && this.canvas.width > 0) {
+      const snap = document.createElement("canvas");
+      snap.width = this.canvas.width;
+      snap.height = this.canvas.height;
+      snap.getContext("2d")!.drawImage(this.canvas, 0, 0);
+      this.fade = { snap, t0: performance.now(), dur: 240 };
+    }
+    paletteTheme = null;
+    applyPalette(t);
+    this.request();
+  }
+
+  /** Fade in from a solid colour (landing → workspace background transition). */
+  fadeFromColor(color: string, dur = 240) {
+    if (reducedMotion()) return;
+    const snap = document.createElement("canvas");
+    snap.width = Math.max(1, this.canvas.width);
+    snap.height = Math.max(1, this.canvas.height);
+    const c = snap.getContext("2d")!;
+    c.fillStyle = color;
+    c.fillRect(0, 0, snap.width, snap.height);
+    this.fade = { snap, t0: performance.now(), dur };
+    this.request();
   }
 
   setLocations(l: LocationSummary[]) {
@@ -241,7 +296,18 @@ export class MapView {
       again = again || this.routeProgress < 1;
     }
     if (this.route && this.route.geometry.length > 1 && !reducedMotion() && !this.trace) again = true;
+    applyPalette(getTheme());
     this.draw();
+    if (this.fade) {
+      const t = Math.min(1, (now - this.fade.t0) / this.fade.dur);
+      const ctx = this.ctx;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1 - easeSettle(t);
+      ctx.drawImage(this.fade.snap, 0, 0);
+      ctx.globalAlpha = 1;
+      if (t >= 1) this.fade = null;
+      else again = true;
+    }
     // read-only camera for automated UI checks (scripts/ui_smoke.mjs)
     this.canvas.dataset.cam = `${this.cam.cx.toFixed(3)},${this.cam.cz.toFixed(3)},${this.cam.scale.toFixed(5)}`;
     if (again) this.request();
@@ -292,6 +358,14 @@ export class MapView {
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     const roadW = (base: number) => px(clamp(base * Math.sqrt(s), base * 0.5, base * 4));
+    const casingW = px(1.4);
+    ctx.strokeStyle = C.casing;
+    ctx.lineWidth = roadW(0.8) + casingW;
+    ctx.stroke(this.world.roadLayers.foot);
+    ctx.lineWidth = roadW(1.1) + casingW;
+    ctx.stroke(this.world.roadLayers.minor);
+    ctx.lineWidth = roadW(1.8) + casingW;
+    ctx.stroke(this.world.roadLayers.major);
     ctx.strokeStyle = C.foot;
     ctx.lineWidth = roadW(0.8);
     ctx.stroke(this.world.roadLayers.foot);
@@ -399,7 +473,7 @@ export class MapView {
     const s = this.cam.scale;
     const g = r.geometry;
     // access connectors (straight lines from query point to snap point), drawn dashed
-    ctx.strokeStyle = "rgba(243,240,232,0.7)";
+    ctx.strokeStyle = alpha(C.paper, 0.7);
     ctx.lineWidth = 2 / s;
     ctx.setLineDash([4 / s, 4 / s]);
     for (const ep of connectors ? [r.from, r.to] : []) {
@@ -426,10 +500,10 @@ export class MapView {
       path.lineTo(g[i][0], g[i][1]);
       acc += seg;
     }
-    ctx.strokeStyle = "rgba(23,26,36,0.9)";
+    ctx.strokeStyle = alpha(C.bg, 0.9);
     ctx.lineWidth = 10 / s;
     ctx.stroke(path);
-    ctx.strokeStyle = "rgba(243,240,232,0.9)";
+    ctx.strokeStyle = C.routeCasing;
     ctx.lineWidth = 7 / s;
     ctx.stroke(path);
     ctx.strokeStyle = color;
@@ -477,10 +551,10 @@ export class MapView {
       p.lineTo(w.edgeXY[o + 2], w.edgeXY[o + 3]);
     }
     ctx.lineCap = "round";
-    ctx.strokeStyle = "rgba(143,162,255,0.22)";
+    ctx.strokeStyle = alpha(C.blue, 0.28);
     ctx.lineWidth = 1.4 / s;
     ctx.stroke(old);
-    ctx.strokeStyle = "rgba(243,240,232,0.9)";
+    ctx.strokeStyle = alpha(C.paper, 0.9);
     ctx.lineWidth = 2.4 / s;
     ctx.stroke(fresh);
 
@@ -493,7 +567,7 @@ export class MapView {
         tree.moveTo(t.nodeX[par], t.nodeZ[par]);
         tree.lineTo(t.nodeX[i], t.nodeZ[i]);
       }
-      ctx.strokeStyle = "rgba(243,240,232,0.55)";
+      ctx.strokeStyle = alpha(C.paper, 0.55);
       ctx.lineWidth = 1.6 / s;
       ctx.stroke(tree);
     }
@@ -512,10 +586,10 @@ export class MapView {
         let col: string, emph = false;
         if (t.algorithm === "components") {
           const id = t.componentIds[t.colorKey[i]] ?? "";
-          col = componentColor(t.colorKey[i], id);
+          col = id === "rc0" ? C.compMain : componentColor(t.colorKey[i], id);
           emph = id !== "rc0";
-        } else if (t.algorithm === "bfs") col = rampColor(t.maxColorKey > 0 ? Math.floor((t.colorKey[i] / t.maxColorKey) * 16) / 16 : 1);
-        else col = rampColor(Math.floor((t.settleRank[i] / doneSoFar) * 16) / 16);
+        } else if (t.algorithm === "bfs") col = themeRamp(t.maxColorKey > 0 ? Math.floor((t.colorKey[i] / t.maxColorKey) * 16) / 16 : 1);
+        else col = themeRamp(Math.floor((t.settleRank[i] / doneSoFar) * 16) / 16);
         const m = emph ? big : buckets;
         let b = m.get(col);
         if (!b) m.set(col, (b = new Path2D()));
@@ -543,7 +617,7 @@ export class MapView {
         const i = t.backtrackNode[j], q = r * 2.2;
         bt.rect(t.nodeX[i] - q, t.nodeZ[i] - q, q * 2, q * 2);
       }
-      ctx.strokeStyle = "rgba(243,240,232,0.75)";
+      ctx.strokeStyle = alpha(C.paper, 0.75);
       ctx.lineWidth = 1.2 / s;
       ctx.stroke(bt);
     }
@@ -567,7 +641,7 @@ export class MapView {
     if (cur >= 0 && pos < t.length) {
       ctx.beginPath();
       ctx.arc(t.nodeX[cur], t.nodeZ[cur], 10 / s, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(243,240,232,0.18)";
+      ctx.fillStyle = alpha(C.paper, 0.18);
       ctx.fill();
       ctx.strokeStyle = C.paper;
       ctx.lineWidth = 2.5 / s;
@@ -585,7 +659,7 @@ export class MapView {
     ctx.font = `500 12px "JetBrains Mono Variable", ui-monospace, monospace`;
     const w = ctx.measureText(this.currentLabel.text).width + 14;
     const x = Math.min(this.w - w - 8, p.x + 14), y = p.y - 30;
-    ctx.fillStyle = "rgba(243,240,232,0.96)";
+    ctx.fillStyle = alpha(C.paper, 0.96);
     roundRect(ctx, x, y, w, 22, 6);
     ctx.fill();
     ctx.fillStyle = C.midnight;
@@ -620,7 +694,7 @@ export class MapView {
       const r = selected ? 7 : hover ? 6 : s < 1 ? 3.5 : 4.5;
       const key = (l.category in CATEGORY_HEX ? l.category : "uncategorised") as CategoryKey;
       drawGlyph(ctx, CATEGORY_SHAPE[key], p.x, p.y, r + 2, C.midnight, true);
-      drawGlyph(ctx, CATEGORY_SHAPE[key], p.x, p.y, r, CATEGORY_HEX[key], false);
+      drawGlyph(ctx, CATEGORY_SHAPE[key], p.x, p.y, r, C.cats[key] ?? CATEGORY_HEX[key], false);
       if (selected) {
         ctx.beginPath();
         ctx.arc(p.x, p.y, r + 5, 0, Math.PI * 2);
@@ -635,7 +709,7 @@ export class MapView {
         if (!selected && occupied.some((o) => overlap(o, box))) continue;
         occupied.push(box);
         ctx.lineWidth = 3;
-        ctx.strokeStyle = "rgba(23,26,36,0.9)";
+        ctx.strokeStyle = alpha(C.midnight, 0.9);
         ctx.strokeText(l.name, p.x + 9, p.y);
         ctx.fillStyle = selected ? C.route : C.paper;
         ctx.fillText(l.name, p.x + 9, p.y);
@@ -653,7 +727,7 @@ export class MapView {
         const box: [number, number, number, number] = [p.x - w / 2, p.y - 6, p.x + w / 2, p.y + 6];
         if (occupied.some((o) => overlap(o, box))) continue;
         occupied.push(box);
-        ctx.fillStyle = "rgba(243,240,232,0.6)";
+        ctx.fillStyle = alpha(C.paper, 0.65);
         ctx.fillText(b.name, p.x, p.y);
       }
       ctx.textAlign = "start";
@@ -716,7 +790,7 @@ export class MapView {
     let x = this.hoverScreen.x + 14, y = this.hoverScreen.y + 14;
     if (x + w > this.w - 4) x = this.hoverScreen.x - w - 10;
     if (y + 26 > this.h - 4) y = this.hoverScreen.y - 34;
-    ctx.fillStyle = "rgba(243,240,232,0.96)";
+    ctx.fillStyle = alpha(C.paper, 0.96);
     roundRect(ctx, x, y, w, 24, 6);
     ctx.fill();
     ctx.fillStyle = C.midnight;

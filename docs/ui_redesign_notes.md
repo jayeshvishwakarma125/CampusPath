@@ -167,3 +167,84 @@ Fonts are separate woff2 files; only latin subsets are requested. `WebGLRenderer
 `npm test` 32/32 · `npm run build` clean · `python -m unittest discover -s tests` 89 OK · `node scripts/ui_smoke.mjs`
 108/108 (4 intentional API 4xx counted separately; landing 59 fps under SwiftShader) · `node scripts/api_ui_calls.mjs`
 47/47 · `build_landing_scene.py --check` up to date · protected diff empty.
+
+# Refinement
+
+Baseline for the refinement: branch `ui-redesign`, HEAD `bda24ec40051bf0f5730b21571179cc06acd900b`; `main` and
+`campuspath-v1-complete` both `483eb3a259a564ae77526ae95c8e43e5f99151f1`; UI phase commits `3d81d4e`, `6960f66`, `6817842`,
+`08384d5`, `bda24ec`.
+
+## R0: diagnostics, motion modes, theme foundation, contrast
+
+**Landing diagnostics.** The landing root carries `data-landing-mode="full|calm|poster"` and
+`data-landing-reason="ok|reduced-motion|no-webgl|chunk-error|scene-error|override"`, and logs
+`[landing] mode=… reason=…` (console.info). A failed landing chunk renders a static landing (`chunk-error`) that still
+enters the workspace.
+
+*Actual environment (this machine):* Windows "Animation effects" is **on** (`SPI_GETCLIENTAREAANIMATION = True`), so
+Chrome reports `prefers-reduced-motion: no-preference`. Headless Chrome reports `reducedMotion: false`, `webgl2: true`,
+and the landing selected the 3D scene (now `mode=full reason=ok`). Reduced motion was **not** the cause here. On this
+machine the "static poster" impression comes from the 3D scene itself: the hero view is almost top-down, it barely moves
+until the user scrolls, and its dark palette reads as a flat poster. That is R3 work. If another browser shows the real
+2D poster, the new attributes name the reason (`no-webgl` for a blocked GPU/WebGL, `reduced-motion`, or an error).
+
+**Motion.** `chooseTier({webgl, reduced})` → `full` (WebGL, full motion), `calm` (WebGL, reduced: 3D scene, no reveal,
+the camera cuts to the chapter in view, no camera flights), or `poster` (no WebGL or scene error). Reduced resolves as:
+`?motion=full|reduced` > stored `campuspath.motion` > OS. Controls: landing footer (chapter 5) and the About panel.
+`<html data-motion>` drives CSS; framer-motion and canvas code read the same resolved value.
+
+**Theme.** `src/design/theme.ts` (`getTheme`, `setTheme`, `onTheme`, `useTheme`): stored `campuspath.theme` >
+`prefers-color-scheme` > dark. An inline script in `index.html` sets `<html data-theme>`, `color-scheme` and
+`theme-color` before first paint. Semantic tokens (`--bg`, `--surface`, `--text`, `--text-2`, `--border`, `--on-lime`,
+`--lime-text`, `--focus`, `--cat-*`) have dark defaults and light overrides in `tokens.css`. The v1 tokens keep their
+values, and the landing pins the dark set, so it stays dark. Workspace, Lab and About use the semantic tokens. The toggle
+(sun/moon) sits in the control rail; `T` toggles except while typing. Canvas maps switch palettes with a 240 ms
+snapshot crossfade (`--ease-settle`; instant with reduced motion). The descent into the workspace fades the map in from
+Midnight over 240 ms. A theme change does not touch the camera, selection, route, blocks or Lab state.
+
+**Palettes.** `src/design/mapPalette.ts` holds the UI and map palettes from the brief, plus a route casing and Lab ramps
+per theme. Category colours reach SVG glyphs through `--cat-*` and canvas markers through the palette. The light road
+fills are white on a near-white ground, so roads now get a casing pass in both themes. Values changed from the brief to
+meet thresholds (also in `ADJUSTED`):
+
+| Theme | Key | Brief | Shipped | Failing check |
+|---|---|---|---|---|
+| light | buildingFill | #D8D2C3 | #C9C3B5 | fill / ground 1.21 < 1.4 → 1.41 |
+| light | buildingEdge | #8F8977 | #898472 | edge / ground 2.80 < 3 → 3.00 |
+| light | roadCasing | #BDB7A6 | #A8A394 | tier 1 fill 1.25 and casing 1.61 < 2 → casing 2.02 |
+| light | food | #D9772B | #C56C27 | marker / ground 2.54 < 3 → 3.04 |
+| light | shop | #1F9E92 | #1D9388 | 2.65 < 3 → 3.02 |
+| light | worship | #B8932A | #A08025 | 2.32 < 3 → 3.00 |
+
+Added (not in the brief): route casing dark `#F4F1EA` / light `#3F5A00` (light: lime core inside a dark olive casing,
+6.4:1 on the ground); Lab ramps dark `#5B72F2 → #8FA2FF → #F3F0E8`, light `#4A5FD6 → #2C3A7A → #171A24`. The old ramp's
+first stop `#2C3A7A` failed 3:1 on the dark ground.
+
+**Contrast.** `node scripts/check_contrast.mjs`: 58/58 required checks pass in both themes, and tokens.css matches the
+palette. Road tiers are judged by the stronger of fill/ground and casing/ground (light roads are delineated by their
+casing). Translucent surfaces are composited over the map ground before measuring. "Route core / casing" is printed as
+INFO only (not a brief threshold).
+
+**Geographical inventory (real data).** `map_geometry.json`: 5,604 edges. `road_type` counts: residential 3,690 ·
+footway 605 · service 512 · cycleway 230 · unclassified 150 · tertiary 109 · secondary 87 · trunk 72 · corridor 52 ·
+steps 35 · track 25 · living_street 21 · path 15 · trunk_link 1. Edges with a `road_name`: 374 (50 distinct names).
+Default-blocked edges: 34. Pathways: 2,539 (230 named). Buildings: 623 (604 campus_json + 19 runtime-added; 199 named;
+185 linked to a location). Areas: 120, by type: park 27, resid 25, pitch:basketball 15, parking 9, pitch:volleyball 8,
+pitch:tennis 7, wood 5, water 4, sports 4, retail 3, pitch:badminton 3, pitch:soccer 2, pitch 1, apron 1,
+pitch:field_hockey 1, track 1, solar 1, pitch:roller_skating 1, bleachers 1, pitch:squash 1. `campus.json` also holds
+rails 3, lamps 23, trees 20, dpts 267 (entrance points), dlines 54, lanes 58, util 64 and links 51. It has no labels,
+points or walks, and runway/taxiway roads are excluded from the graph. These extra layers are not in `/api/map`.
+Tier mapping from real `road_type` values only: **tier 1** trunk, trunk_link, secondary, tertiary (269 edges);
+**tier 2** residential, unclassified, service, living_street, track (4,398); **tier 3** footway, cycleway, path (850);
+**steps** 35 and **corridor** 52 as their own styles (today `world.ts` folds them into tier 3; R1).
+
+**Verification (R0).** `npm test` 36/36 (adds tier, motion-precedence, theme-precedence and palette tests) · build
+clean (main 114.78 kB gzip, landing 148.87 kB gzip) · contrast 58/58 · R0 browser harness (headless Chrome, outside the
+repo) 23/23: full/ok, `?motion=reduced` → calm/override, OS reduced → calm/reduced-motion, `?motion=full` beats OS reduced,
+stored preference via the footer control, URL beats stored, OS fallback, `--disable-webgl` → poster/no-webgl, landing
+dark in either theme, OS light → light, `T` ignored while typing, toggle keeps camera + selection + route + blocks + Lab
+position, light surfaces + meta theme-color, toggle ARIA state, persistence after refresh, `data-theme` present before the
+bundle runs, About themed with the motion control, omnibox list above the chips, no console errors.
+`scripts/ui_smoke.mjs` (unchanged; outside the R0 scope): workspace + Lab phases 84/84. The full run stops at its old
+assertion "reduced motion shows the 2D poster" because R0 deliberately serves the calm 3D tier under reduced motion.
+That expectation needs updating when the script is in scope. `api_ui_calls.mjs` 47/47; `python -m unittest` 89 OK.

@@ -6,11 +6,13 @@ import { MapView } from "../map/MapView";
 import { TraceModel } from "../map/trace";
 import type { World } from "../map/world";
 import { Icon } from "../design/icons";
-import { usePrefersReducedMotion } from "../design/motion";
+import { prefersReducedMotion, usePrefersReducedMotion } from "../design/motion";
+import { onTheme, useTheme } from "../design/theme";
+import { MAP_PALETTES } from "../design/mapPalette";
 import { endpointLabel, endpointRequest, type Endpoint } from "../workspace/types";
 import { fmtDistance, fmtInt, fmtMinutes } from "../util";
 import {
-  caption, compareSync, compareTotal, compareVerdict, componentColor, densityBins, DENSITY_TYPES, rampColor, SPEEDS, speedLabel,
+  caption, compareSync, compareTotal, compareVerdict, componentColor, densityBins, DENSITY_TYPES, SPEEDS, speedLabel,
   type CompareMode,
 } from "./labLogic";
 import "./lab.css";
@@ -108,7 +110,9 @@ function CompareView({ world, d, a, positions, route }: { world: World; d: Run; 
         x0 = Math.min(x0, m.nodeX[i]); x1 = Math.max(x1, m.nodeX[i]); z0 = Math.min(z0, m.nodeZ[i]); z1 = Math.max(z1, m.nodeZ[i]);
       }
     if (isFinite(x0)) for (const v of views.current) v.fitBounds([x0, z0, x1, z1], false, 0.06, 4);
+    const offTheme = onTheme((t) => views.current.forEach((v) => v.setTheme(t, true)));
     return () => {
+      offTheme();
       for (const v of views.current) v.destroy();
       views.current = [];
     };
@@ -137,6 +141,7 @@ function CompareView({ world, d, a, positions, route }: { world: World; d: Run; 
 
 export default function Lab({ world, view, active, from, to, blockedEdgeIds, onTrace, onNeedEndpoints, onClose }: Props) {
   const reduced = usePrefersReducedMotion();
+  const ramp = MAP_PALETTES[useTheme()].ramp;
   const [algo, setAlgo] = useState<TraceAlgorithm>("dijkstra");
   const [maxHops, setMaxHops] = useState(15);
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
@@ -145,7 +150,7 @@ export default function Lab({ world, view, active, from, to, blockedEdgeIds, onT
   const [runKey, setRunKey] = useState("");
   const [pos, setPos] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState(() => (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : 500));
+  const [speed, setSpeed] = useState(() => (prefersReducedMotion() ? 0 : 500));
   const [cmp, setCmp] = useState<{ status: "loading" | "ready" | "error"; mode: CompareMode; d?: Run; a?: Run; route?: RouteResponse["route"] | null; err?: string } | null>(null);
   const posRef = useRef(0);
   const seq = useRef(0);
@@ -418,7 +423,7 @@ export default function Lab({ world, view, active, from, to, blockedEdgeIds, onT
               </ul>
             ) : (
               <div className="lab-legend">
-                <span><i className="lab-ramp" style={{ background: `linear-gradient(90deg, ${rampColor(0)}, ${rampColor(0.5)}, ${rampColor(1)})` }} /> {m.algorithm === "bfs" ? "level (near → far)" : "finalised (first → last)"}</span>
+                <span><i className="lab-ramp" style={{ background: `linear-gradient(90deg, ${ramp[0]}, ${ramp[1]}, ${ramp[2]})` }} /> {m.algorithm === "bfs" ? "level (near → far)" : "finalised (first → last)"}</span>
                 <span><i className="lg lg-front" /> frontier</span>
                 <span><i className="lab-flash" /> examined (recent)</span>
                 {m.algorithm === "dfs" && <span><i className="lab-bt" /> backtrack</span>}

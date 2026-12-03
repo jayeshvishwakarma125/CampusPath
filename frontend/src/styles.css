@@ -4,16 +4,17 @@
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
 body {
-  background: var(--midnight);
-  color: var(--paper);
+  background: var(--bg);
+  color: var(--text);
+  transition: background-color var(--theme-dur) var(--ease-settle);
   font: 15px/1.45 var(--font);
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
 button, input, select { font: inherit; color: inherit; }
-a { color: var(--lime); }
-mark { background: rgba(197, 243, 107, 0.25); color: var(--paper); border-radius: 3px; padding: 0 1px; }
-:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+a { color: var(--lime-text); }
+mark { background: rgba(197, 243, 107, 0.35); color: var(--text); border-radius: 3px; padding: 0 1px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ---------- buttons ---------- */
@@ -32,7 +33,7 @@ mark { background: rgba(197, 243, 107, 0.25); color: var(--paper); border-radius
 .btn-lg { padding: 14px 26px; font-size: 16px; }
 .btn-small { padding: 6px 13px; font-size: 13px; white-space: nowrap; }
 .full { width: 100%; }
-.link-btn { background: none; border: 0; color: var(--lime); cursor: pointer; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+.link-btn { background: none; border: 0; color: var(--lime-text); cursor: pointer; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
 .link-btn:disabled { opacity: 0.4; cursor: default; }
 .icon-btn {
   flex: none; width: 38px; height: 38px; border-radius: var(--radius-sm); display: grid; place-items: center;
@@ -127,10 +128,10 @@ mark { background: rgba(197, 243, 107, 0.25); color: var(--paper); border-radius
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .input {
-  width: 100%; background: var(--midnight); border: 1px solid var(--paper-faint); border-radius: var(--radius-sm);
+  width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm);
   padding: 9px 12px; outline: none;
 }
-.input:focus { border-color: var(--lime); }
+.input:focus { border-color: var(--focus); }
 .input-num { width: 80px; }
 .input-sel { width: auto; padding: 5px 8px; }
 
@@ -138,15 +139,15 @@ mark { background: rgba(197, 243, 107, 0.25); color: var(--paper); border-radius
 .search { position: relative; flex: 1; min-width: 0; }
 .search-list {
   position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; right: 0; list-style: none; margin: 0; padding: 6px;
-  background: var(--paper); color: var(--midnight); border-radius: 12px; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45); max-height: 320px; overflow-y: auto;
+  background: var(--surface-solid); color: var(--text); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 14px 34px var(--shadow); max-height: 320px; overflow-y: auto;
 }
 .search-list mark { background: rgba(91, 114, 242, 0.25); color: inherit; }
 .search-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
-.search-item.active { background: rgba(23, 26, 36, 0.09); }
+.search-item.active { background: var(--border); }
 .search-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .search-cat { font-size: 12px; opacity: 0.6; }
 .search-msg { padding: 8px 10px; font-size: 14px; opacity: 0.7; }
-.search-msg.error { color: #b02a27; opacity: 1; }
+.search-msg.error { color: var(--red); opacity: 1; }
 
 /* chips */
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -214,11 +215,11 @@ button.step:hover { background: var(--paper-faint); }
 
 /* modal */
 .modal-back { position: fixed; inset: 0; background: rgba(10, 12, 18, 0.65); display: grid; place-items: center; z-index: 50; padding: 16px; }
-.modal { background: var(--paper); color: var(--midnight); border-radius: 18px; padding: 26px; max-width: 560px; width: 100%; max-height: 90vh; overflow-y: auto; outline: none; }
+.modal { background: var(--surface-solid); color: var(--text); border: 1px solid var(--border); border-radius: 18px; padding: 26px; max-width: 560px; width: 100%; max-height: 90vh; overflow-y: auto; outline: none; }
 .modal h2 { margin: 0 0 12px; }
-.modal a { color: var(--blue); }
+.modal a { color: var(--lime-text); }
 .modal ul { padding-left: 20px; }
-.modal .btn-primary { background: var(--midnight); color: var(--paper); }
+.modal .btn-primary { background: var(--lime); color: var(--on-lime); }
 
 /* ---------- phones: bottom sheet ---------- */
 @media (max-width: 760px) {
@@ -248,3 +249,22 @@ button.step:hover { background: var(--paper-faint); }
 }
 
 .ln-fallback { position: fixed; inset: 0; background: var(--midnight); display: grid; place-items: center; }
+
+/* Reduced motion chosen in the app (URL / stored preference), not only by the OS */
+html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after {
+  transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+}
+
+/* motion preference control (landing footer, About) */
+.mc { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font: 500 13px var(--font-ui); color: var(--text-2); }
+.mc-label { font-weight: 650; color: var(--text); }
+.mc-seg { display: inline-flex; padding: 3px; border-radius: 999px; border: 1px solid var(--border); }
+.mc-btn { border: 0; background: none; color: var(--text-2); border-radius: 999px; padding: 6px 12px; font: 650 13px var(--font-ui); cursor: pointer; }
+.mc-btn.on { background: var(--text); color: var(--bg); }
+.mc-link { background: none; border: 0; padding: 0; color: var(--lime-text); text-decoration: underline; cursor: pointer; font: inherit; }
+.mc-about { margin: 8px 0 16px; }
+.ln-footer { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+.ln-static { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; padding: 24px 8vw; background: #171a24; color: #f4f1ea; }
+.ln-static p { color: #a8acba; }
+.ln-static-ctas { display: flex; gap: 8px; flex-wrap: wrap; }
+.ws-ctl.theme.on { background: var(--surface); color: var(--text); border-color: var(--border-strong); }

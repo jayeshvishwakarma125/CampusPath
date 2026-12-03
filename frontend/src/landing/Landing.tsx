@@ -20,6 +20,8 @@ import Tour from "../tour/Tour";
 import { CTA_LIVE_SECONDS, REVEAL_TOTAL } from "./reveal";
 import { buildingCategories, CATEGORY_ORDER, type SceneFile } from "./sceneData";
 import Poster from "./Poster";
+import MotionControl, { useMotionState } from "../design/MotionControl";
+import { chooseTier } from "../design/motionPref";
 import "./landing.css";
 
 export type EnterTarget = "explore" | "find" | "lab";
@@ -68,7 +70,16 @@ export default function Landing(p: LandingProps) {
   const reduced = usePrefersReducedMotion();
   const [glOk] = useState(() => webglAvailable());
   const [sceneError, setSceneError] = useState<string | null>(null);
-  const mode: "3d" | "poster" = reduced || !glOk || sceneError ? "poster" : "3d";
+  const motionState = useMotionState();
+  // Landing tier (R0): full 3D choreography, calm 3D (no animated camera or reveal), or the 2D poster.
+  const tier = sceneError ? "poster" : chooseTier({ webgl: glOk, reduced });
+  const reason = !glOk ? "no-webgl" : sceneError ? "scene-error" : motionState.source === "url" ? "override" : reduced ? "reduced-motion" : "ok";
+  const mode: "3d" | "poster" = tier === "poster" ? "poster" : "3d";
+  const reducedRef = useRef(reduced);
+  reducedRef.current = reduced;
+  useEffect(() => {
+    console.info(`[landing] mode=${tier} reason=${reason}${sceneError ? ` (${sceneError})` : ""}`);
+  }, [tier, reason, sceneError]);
 
   const scroller = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -148,10 +159,10 @@ export default function Landing(p: LandingProps) {
 
   // CTAs become live 0.6 s into the reveal (immediately in poster mode)
   useEffect(() => {
-    if (mode === "poster") return setCtaLive(true);
+    if (mode === "poster" || reduced) return setCtaLive(true); // calm: no reveal, so no wait
     const t = window.setTimeout(() => setCtaLive(true), CTA_LIVE_SECONDS * 1000);
     return () => window.clearTimeout(t);
-  }, [mode]);
+  }, [mode, reduced]);
 
   // section anchors → view keyframe positions
   useEffect(() => {
@@ -222,7 +233,7 @@ export default function Landing(p: LandingProps) {
       // Home: rise from the top-down view the workspace handed off from
       revealStart = -1e9;
       const now0 = performance.now();
-      store.current.override = { from: views[views.length - 1], to: views[0], t0: now0, dur: 900, flatFrom: 0, flatTo: 1, flatDelay: 150, flatDur: 700 };
+      if (!reducedRef.current) store.current.override = { from: views[views.length - 1], to: views[0], t0: now0, dur: 900, flatFrom: 0, flatTo: 1, flatDelay: 150, flatDur: 700 };
       scene.setFlatten(0);
     }
     let raf = 0;
@@ -253,7 +264,8 @@ export default function Landing(p: LandingProps) {
       scene.setRevealTime((now - revealStart) / 1000);
       const a = s.anchors;
       views.forEach((v, i) => (v.at = a[i] ?? v.at));
-      let v = s.tourView ?? sampleViews(views, s.p, easeSettle);
+      if (reducedRef.current) s.skip = true;
+      let v = s.tourView ?? (reducedRef.current ? nearestView(views, s.p) : sampleViews(views, s.p, easeSettle));
       let finished: (() => void) | undefined;
       if (s.override) {
         const o = s.override;
@@ -453,7 +465,7 @@ export default function Landing(p: LandingProps) {
     const aspect = sc.size.width / Math.max(1, sc.size.height);
     const to: View = { elevation: 40, azimuth: -30 + ((i * 23) % 60), span: fitSpan(420, 420, aspect), target: stop.anchor, at: 0 };
     s.tourActive = true;
-    s.override = { from: s.lastView ?? to, to, t0: performance.now(), dur: 1600, flatFrom: 1, flatTo: 1, flatDelay: 0, flatDur: 1 };
+    s.override = { from: s.lastView ?? to, to, t0: performance.now(), dur: reduced ? 1 : 1600, flatFrom: 1, flatTo: 1, flatDelay: 0, flatDur: 1 };
     s.tourView = to;
   };
   const tourEnd = () => {
@@ -481,6 +493,8 @@ export default function Landing(p: LandingProps) {
       animate={{ opacity: 1, transition: { duration: reduced || p.arrival ? 0.2 : 0.4 } }}
       exit={{ opacity: 0, transition: { duration: leaving === "geometric" ? 0.12 : leaving === "reduced" ? 0.2 : 0.3 } }}
       data-mode={mode}
+      data-landing-mode={tier}
+      data-landing-reason={reason}
       data-leaving={leaving ?? undefined}
     >
       {mode === "3d" ? <canvas ref={canvasRef} className="ln-canvas" aria-hidden="true" /> : <Poster world={p.world} />}
@@ -638,6 +652,9 @@ export default function Landing(p: LandingProps) {
               <p>Opening animation is a geometric reveal, not an algorithm run. Heights shown only where the dataset records floors; other buildings are neutral blocks; vertical scale is stylised.</p>
               <p>A student project, not an official IIT Kanpur website.</p>
             </div>
+            <div className="ln-footer">
+              <MotionControl />
+            </div>
           </div>
         </section>
       </div>
@@ -652,3 +669,10 @@ function currentChapter(p: number, anchors: number[]) {
 }
 
 export type { LocationSummary };
+
+/** Calm tier: the camera holds the view of the chapter being read (no interpolated movement). */
+function nearestView(views: View[], p: number): View {
+  let best = views[0];
+  for (const v of views) if (p >= v.at - 0.06) best = v;
+  return best;
+}

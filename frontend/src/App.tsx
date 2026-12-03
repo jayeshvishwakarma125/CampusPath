@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence } from "framer-motion";
 import { api, describeError, type LocationsResponse } from "./api";
 import { World } from "./map/world";
@@ -14,6 +14,33 @@ export interface AppData {
 }
 
 const MODE_FOR: Record<EnterTarget, "browse" | "lab"> = { explore: "browse", find: "browse", lab: "lab" };
+
+/** If the landing chunk cannot load, show a static landing that still enters the workspace. */
+class ChunkBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(e: unknown) {
+    console.info(`[landing] mode=poster reason=chunk-error (${String((e as Error)?.message ?? e)})`);
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+function StaticLanding({ onEnter }: { onEnter(t: EnterTarget): void }) {
+  return (
+    <main className="ln-static" data-landing-mode="poster" data-landing-reason="chunk-error">
+      <h1 className="t-hero">Every <em>corner</em><br />has a story.</h1>
+      <p>Explore IIT Kanpur. Discover places. Find your way.</p>
+      <div className="ln-static-ctas">
+        <button className="ws-btn ws-btn-primary" onClick={() => onEnter("explore")}>Explore the campus</button>
+        <button className="ws-btn ws-btn-ghost" onClick={() => onEnter("find")}>Find a destination</button>
+      </div>
+    </main>
+  );
+}
 
 function LandingFallback() {
   return (
@@ -60,7 +87,8 @@ export default function App() {
           }}
         />
       ) : (
-        <Suspense key="landing" fallback={<LandingFallback />}>
+        <ChunkBoundary key="landing" fallback={<StaticLanding onEnter={(t) => { setEnterOpts({}); setEntered(t); }} />}>
+        <Suspense fallback={<LandingFallback />}>
           <Landing
             world={data?.world ?? null}
             locations={data?.locations ?? null}
@@ -75,6 +103,7 @@ export default function App() {
             }}
           />
         </Suspense>
+        </ChunkBoundary>
       )}
     </AnimatePresence>
   );

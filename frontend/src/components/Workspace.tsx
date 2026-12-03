@@ -16,6 +16,7 @@ import { CategoryChips, PlaceList } from "../workspace/CategoryChips";
 import { groupSteps, routeDiff, routeKey } from "../workspace/logic";
 import { endpointRequest, type Endpoint, type RouteState, type WorkspaceMode } from "../workspace/types";
 import { usePrefersReducedMotion } from "../design/motion";
+import { toggleTheme, useTheme } from "../design/theme";
 import type { HandoffMode, MapCamera } from "../transitions/handoff";
 import "../workspace/workspace.css";
 
@@ -38,6 +39,7 @@ type Query = { from: Endpoint; to: Endpoint; algorithm: "dijkstra" | "astar" };
 
 export default function Workspace({ data, initialMode, focusSearch, initialCamera, handoff = "crossfade", presetDestination, onHome }: Props) {
   const reducedMotion = usePrefersReducedMotion();
+  const theme = useTheme();
   const { world, locations } = data;
   const [view, setView] = useState<MapView | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -90,6 +92,10 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       const typing = t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable;
+      if ((e.key === "t" || e.key === "T") && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        toggleTheme();
+        return;
+      }
       if (e.key === "/" && !typing && !labOpen) {
         e.preventDefault();
         omniRef.current?.focus();
@@ -128,6 +134,8 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
         fittedOnce.current = true;
         if (initialCamera) view.flyTo({ ...initialCamera }, false);
         else view.fitBounds(world.bounds, false, 0.02);
+        // descent from the (always dark) landing: the map ground eases in from Midnight over 240 ms
+        if (handoff === "geometric") view.fadeFromColor("#171A24", 240);
       }
     };
     const ro = new ResizeObserver(update);
@@ -482,6 +490,7 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
           setBlockMode((b) => !b);
         }, blockMode, "danger")}
         {ctl("lab", "Algorithm Lab", () => setLabOpen((v) => !v), labOpen)}
+        {ctl(theme === "dark" ? "sun" : "moon", theme === "dark" ? "Switch to light theme (T)" : "Switch to dark theme (T)", toggleTheme, theme === "light", "theme")}
         {ctl("info", "About & credits", () => setAboutOpen(true))}
       </motion.nav>
 

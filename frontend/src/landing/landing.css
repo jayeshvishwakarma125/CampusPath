@@ -1,5 +1,13 @@
 /* "The Line" landing. Night survey on Midnight; lime only for the primary action and the route. */
-.ln { position: fixed; inset: 0; background: var(--midnight); color: var(--paper); font-family: var(--font-ui); overflow: hidden; }
+.ln { position: fixed; inset: 0; background: var(--midnight); color: var(--paper); font-family: var(--font-ui); overflow: hidden;
+  /* the landing stays dark in either theme */
+  color-scheme: dark;
+  --bg: #171a24; --surface: rgba(28,32,44,.82); --surface-solid: #1e2230; --surface-2: #272c3c; --border: rgba(244,241,234,.12);
+  --border-strong: rgba(244, 241, 234, 0.24); --text: #f4f1ea; --text-2: #a8acba; --text-3: rgba(244, 241, 234, 0.5);
+  --on-lime: #171a24; --lime-text: #c5f36b; --focus: #c5f36b; --shadow: rgba(0, 0, 0, 0.35);
+  --cat-academic: #8fa2ff; --cat-hostel: #c9a7f2; --cat-food: #f2a65a; --cat-shop: #5fd0c4;
+  --cat-sports: #ff9ec0; --cat-civic: #bdb9ae; --cat-worship: #f5e6a8; --cat-health: #f3f0e8;
+}
 .ln-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .ln-shade {
   position: absolute; inset: 0; pointer-events: none;

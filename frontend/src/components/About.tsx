@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import MotionControl from "../design/MotionControl";
 
 export default function About({ open, onClose }: { open: boolean; onClose(): void }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -49,6 +50,7 @@ export default function About({ open, onClose }: { open: boolean; onClose(): voi
               <li>Heights shown only where the dataset records floors; other buildings are neutral blocks; vertical scale is stylised.</li>
             </ul>
             <p><strong>A student project, not an official IIT Kanpur website.</strong></p>
+            <MotionControl className="mc-about" />
             <button className="ws-btn ws-btn-dark" onClick={onClose}>Close</button>
           </motion.div>
         </motion.div>
