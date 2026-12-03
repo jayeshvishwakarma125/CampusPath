@@ -1,0 +1,162 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { api, describeError, type SearchResult } from "../api";
+import { useDebounced } from "../util";
+import { CATEGORY_COLORS, CATEGORY_LABELS } from "../map/world";
+
+interface Props {
+  placeholder: string;
+  label: string;
+  value?: string;
+  onSelect(r: SearchResult): void;
+  onClear?(): void;
+  autoFocus?: boolean;
+}
+
+function Highlight({ text, q }: { text: string; q: string }) {
+  const query = q.trim().toLowerCase();
+  if (!query) return <>{text}</>;
+  const lower = text.toLowerCase();
+  let i = lower.indexOf(query);
+  if (i < 0) {
+    // highlight the first word that starts with the first query word
+    const w = query.split(/\s+/)[0];
+    const escaped = w.replace(/[.*+?^$|()[\]{}\\]/g, (c) => "\\" + c);
+    const m = new RegExp("(^|[^a-z0-9])" + escaped, "i").exec(text);
+    if (!m) return <>{text}</>;
+    i = m.index + m[1].length;
+    return <>{text.slice(0, i)}<mark>{text.slice(i, i + w.length)}</mark>{text.slice(i + w.length)}</>;
+  }
+  return <>{text.slice(0, i)}<mark>{text.slice(i, i + query.length)}</mark>{text.slice(i + query.length)}</>;
+}
+
+/** Debounced /api/search combobox with keyboard navigation. Results come from the engine's trie/hash search. */
+export default function SearchBox({ placeholder, label, value, onSelect, onClear, autoFocus }: Props) {
+  const [q, setQ] = useState(value ?? "");
+  const [open, setOpen] = useState(false);
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [active, setActive] = useState(0);
+  const [state, setState] = useState<"idle" | "loading" | "error">("idle");
+  const [err, setErr] = useState("");
+  const dq = useDebounced(q, 180);
+  const listId = useId();
+  const wrap = useRef<HTMLDivElement>(null);
+  const editing = useRef(false);
+
+  useEffect(() => {
+    if (!editing.current) setQ(value ?? "");
+  }, [value]);
+
+  useEffect(() => {
+    const query = dq.trim();
+    if (!editing.current || !query) {
+      setResults([]);
+      setState("idle");
+      return;
+    }
+    const ctl = new AbortController();
+    setState("loading");
+    api.search(query, 8, ctl.signal)
+      .then((d) => {
+        setResults(d.results);
+        setActive(0);
+        setState("idle");
+      })
+      .catch((e) => {
+        if (e?.code === "ABORTED") return;
+        setErr(describeError(e).body);
+        setState("error");
+      });
+    return () => ctl.abort();
+  }, [dq]);
+
+  useEffect(() => {
+    const f = (e: PointerEvent) => {
+      if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", f);
+    return () => document.removeEventListener("pointerdown", f);
+  }, []);
+
+  const choose = (r: SearchResult) => {
+    editing.current = false;
+    setQ(r.name);
+    setOpen(false);
+    setResults([]);
+    onSelect(r);
+  };
+
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setOpen(true);
+      setActive((a) => Math.min(a + 1, results.length - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((a) => Math.max(a - 1, 0));
+    } else if (e.key === "Enter") {
+      if (results[active]) {
+        e.preventDefault();
+        choose(results[active]);
+      }
+    } else if (e.key === "Escape") {
+      setOpen(false);
+    }
+  };
+
+  const showList = open && editing.current && q.trim().length > 0;
+  return (
+    <div className="search" ref={wrap}>
+      <label className="sr-only" htmlFor={listId + "-in"}>{label}</label>
+      <input
+        id={listId + "-in"}
+        className="input"
+        type="search"
+        role="combobox"
+        aria-expanded={showList}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={showList && results[active] ? `${listId}-${active}` : undefined}
+        placeholder={placeholder}
+        value={q}
+        autoFocus={autoFocus}
+        autoComplete="off"
+        spellCheck={false}
+        onChange={(e) => {
+          editing.current = true;
+          setQ(e.target.value);
+          setOpen(true);
+          if (!e.target.value && onClear) onClear();
+        }}
+        onFocus={() => setOpen(true)}
+        onKeyDown={onKey}
+      />
+      {showList && (
+        <ul className="search-list" id={listId} role="listbox">
+          {state === "loading" && results.length === 0 && <li className="search-msg">Searching…</li>}
+          {state === "error" && <li className="search-msg error">{err}</li>}
+          {state === "idle" && dq.trim() === q.trim() && results.length === 0 && (
+            <li className="search-msg">No places match “{q.trim()}”.</li>
+          )}
+          {results.map((r, i) => (
+            <li
+              key={r.location_id}
+              id={`${listId}-${i}`}
+              role="option"
+              aria-selected={i === active}
+              className={"search-item" + (i === active ? " active" : "")}
+              onPointerDown={(e) => {
+                e.preventDefault();
+                choose(r);
+              }}
+              onPointerEnter={() => setActive(i)}
+            >
+              <span className="dot" style={{ background: CATEGORY_COLORS[r.category] }} aria-hidden="true" />
+              <span className="search-name"><Highlight text={r.name} q={q} /></span>
+              <span className="search-cat">{CATEGORY_LABELS[r.category] ?? r.category}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
