@@ -8,7 +8,7 @@ import { Icon } from "../design/icons";
 import { ease } from "../design/motion";
 import MapCanvas from "./MapCanvas";
 import SearchBox from "./SearchBox";
-import AlgorithmsPanel from "./AlgorithmsPanel";
+import Lab from "../lab/Lab";
 import About from "./About";
 import PlaceCard from "../workspace/PlaceCard";
 import RouteTicket from "../workspace/RouteTicket";
@@ -109,10 +109,13 @@ export default function Workspace({ data, initialMode, focusSearch, onHome }: Pr
       view.insetBottom = phone && el ? el.getBoundingClientRect().height : 0;
       // desktop: frame targets between the floating panels (measured, not assumed)
       const left = el?.querySelector(".ws-slot-left .ws-card")?.getBoundingClientRect();
-      const right = el?.querySelector(".ws-slot-right .ws-card, .lab-drawer:not([hidden])")?.getBoundingClientRect();
-      view.insetLeft = !phone && left ? left.right : 0;
+      const lab = document.querySelector(".lab:not([hidden]) .lab-ledger")?.getBoundingClientRect();
+      const right = lab ?? el?.querySelector(".ws-slot-right .ws-card")?.getBoundingClientRect();
+      view.insetLeft = !phone && left && !lab ? left.right : 0;
       view.insetRight = !phone && right ? window.innerWidth - right.left : 0;
-      view.insetTop = phone ? 130 : 140;
+      view.insetTop = lab ? 90 : phone ? 130 : 140;
+      const dock = document.querySelector(".lab:not([hidden]) .lab-dock")?.getBoundingClientRect();
+      if (dock) view.insetBottom = window.innerHeight - dock.top + (phone && lab ? lab.height + 8 : 0);
       if (!fittedOnce.current) {
         fittedOnce.current = true;
         view.fitBounds(world.bounds, false, 0.02);
@@ -373,25 +376,20 @@ export default function Workspace({ data, initialMode, focusSearch, onHome }: Pr
     <PlaceList items={listItems} selectedId={selectedId} onSelect={(id) => select(id)} onClose={() => setCategories(new Set())} />
   );
   const lab = (
-    <section className="ws-card lab-drawer" data-panel="lab" aria-label="Algorithms" hidden={!labOpen}>
-      <div className="tk-head">
-        <span className="t-label">Algorithm Lab</span>
-        <button className="ws-close" onClick={() => setLabOpen(false)} aria-label="Close the Algorithm Lab"><Icon name="close" size={18} /></button>
-      </div>
-      <AlgorithmsPanel
-        world={world}
-        view={view}
-        active={labOpen}
-        from={from}
-        to={to}
-        blockedEdgeIds={blockedEdgeIds}
-        onTrace={setTrace}
-        goNavigate={() => {
-          setLabOpen(false);
-          openTicket();
-        }}
-      />
-    </section>
+    <Lab
+      world={world}
+      view={view}
+      active={labOpen}
+      from={from}
+      to={to}
+      blockedEdgeIds={blockedEdgeIds}
+      onTrace={setTrace}
+      onNeedEndpoints={() => {
+        setLabOpen(false);
+        openTicket();
+      }}
+      onClose={() => setLabOpen(false)}
+    />
   );
 
   const ctl = (icon: Parameters<typeof Icon>[0]["name"], label: string, onClick: () => void, pressed?: boolean, extra = "") => (
@@ -449,7 +447,6 @@ export default function Workspace({ data, initialMode, focusSearch, onHome }: Pr
           <span />
         </button>
         <div className="ws-sheet-body">
-          {lab}
           {!labOpen && (
             <>
               <div className="ws-slot-right">
@@ -461,6 +458,7 @@ export default function Workspace({ data, initialMode, focusSearch, onHome }: Pr
         </div>
       </div>
 
+      {lab}
       <AnimatePresence>
         {(pickTarget || blockMode) && (
           <motion.div className="ws-banner" role="status" initial={{ y: -10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -10, opacity: 0 }}>

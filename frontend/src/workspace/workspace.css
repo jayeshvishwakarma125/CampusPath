@@ -161,9 +161,6 @@ button.tk-step:hover { background: var(--paper-faint); }
 .tk-road { font-family: var(--font-display); font-style: italic; font-size: 17px; line-height: 1.2; }
 .tk-road.unnamed { font-family: var(--font-ui); font-style: normal; font-size: 14px; color: var(--paper-dim); }
 
-/* lab drawer (Phase 2 interim; Phase 3 replaces it) */
-.lab-drawer { position: absolute; right: calc(var(--s-3) + 56px); top: var(--s-3); bottom: var(--s-3); width: 400px; pointer-events: auto; }
-.lab-drawer[hidden] { display: none; }
 
 /* banner / toast */
 .ws-banner {
@@ -205,7 +202,7 @@ button.tk-step:hover { background: var(--paper-faint); }
   .ws-handle { display: grid; place-items: center; height: 24px; flex: none; background: none; border: 0; cursor: pointer; }
   .ws-handle span { width: 44px; height: 5px; border-radius: 3px; background: var(--paper-mid); }
   .ws-sheet-body { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: var(--s-2); padding: 0 var(--s-2) var(--s-3); }
-  .ws-slot-right, .ws-slot-left, .lab-drawer { position: static; width: auto; max-height: none; display: block; }
+  .ws-slot-right, .ws-slot-left { position: static; width: auto; max-height: none; display: block; }
   .ws-card { box-shadow: none; backdrop-filter: none; background: var(--midnight-3); padding: var(--s-3); overflow: visible; }
   .ws-slot-left { order: -1; }
   .ws-banner { bottom: calc(50dvh + 12px); font-size: 13px; z-index: 7; }

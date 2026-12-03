@@ -4,6 +4,7 @@ import type { LocationSummary, Point, Route } from "../api";
 import { World } from "./world";
 import { CATEGORY_HEX, CATEGORY_SHAPE, type CategoryKey, type GlyphShape } from "../design/palette";
 import { walkerDuration } from "../workspace/logic";
+import { componentColor, rampColor } from "../lab/labLogic";
 import { NEVER, TraceModel } from "./trace";
 
 export type MapMode = "select" | "pick-from" | "pick-to" | "block";
@@ -347,8 +348,9 @@ export class MapView {
 
     // ---- screen space ----
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.drawMarkers();
+    if (!this.trace) this.drawMarkers();
     this.drawPins();
+    this.drawCurrentLabel();
     this.drawHoverLabel();
   }
 
@@ -456,80 +458,140 @@ export class MapView {
     ctx.stroke(p);
   }
 
+  /**
+   * Algorithm Lab states, all from the engine's events: undiscovered nodes are not drawn (network dimmed);
+   * frontier = lime ring; finalised = filled on a sequential ramp by finalisation order (BFS: by level;
+   * components: Okabe–Ito per component, rc0 muted, others emphasised); examined edges flash in paper for a
+   * short window of events then stay faint; current node enlarged with its label; final path in lime.
+   */
   private drawTrace(t: TraceModel, pos: number) {
     const ctx = this.ctx;
     const s = this.cam.scale;
     const w = this.world;
-    // examined edges
-    const ex = new Path2D();
+    const flash = Math.max(8, Math.min(160, Math.round(t.length / 120)));
+    const old = new Path2D(), fresh = new Path2D();
     for (let i = 0; i < t.examAt.length && t.examAt[i] < pos; i++) {
       const o = t.examEdge[i] * 4;
-      ex.moveTo(w.edgeXY[o], w.edgeXY[o + 1]);
-      ex.lineTo(w.edgeXY[o + 2], w.edgeXY[o + 3]);
+      const p = t.examAt[i] >= pos - flash ? fresh : old;
+      p.moveTo(w.edgeXY[o], w.edgeXY[o + 1]);
+      p.lineTo(w.edgeXY[o + 2], w.edgeXY[o + 3]);
     }
-    ctx.strokeStyle = "rgba(91,114,242,0.55)";
-    ctx.lineWidth = 2 / s;
-    ctx.stroke(ex);
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(143,162,255,0.22)";
+    ctx.lineWidth = 1.4 / s;
+    ctx.stroke(old);
+    ctx.strokeStyle = "rgba(243,240,232,0.9)";
+    ctx.lineWidth = 2.4 / s;
+    ctx.stroke(fresh);
 
-    const r = clamp(2.6 / s, 0.6, 8);
-    const keyed = t.algorithm === "bfs" || t.algorithm === "dfs" || t.algorithm === "components";
+    // DFS traversal tree (parent → node, from the discovering examine) and backtrack marks
+    if (t.algorithm === "dfs") {
+      const tree = new Path2D();
+      for (let i = 0; i < t.nodeCount; i++) {
+        const par = t.dfsParent[i];
+        if (par < 0 || t.doneAt[i] >= pos) continue;
+        tree.moveTo(t.nodeX[par], t.nodeZ[par]);
+        tree.lineTo(t.nodeX[i], t.nodeZ[i]);
+      }
+      ctx.strokeStyle = "rgba(243,240,232,0.55)";
+      ctx.lineWidth = 1.6 / s;
+      ctx.stroke(tree);
+    }
+
+    const r = clamp(2.8 / s, 0.6, 9);
     const buckets = new Map<string, Path2D>();
+    const big = new Map<string, Path2D>();
     const frontier = new Path2D();
-    const add = (p: Path2D, i: number) => {
-      p.moveTo(t.nodeX[i] + r, t.nodeZ[i]);
-      p.arc(t.nodeX[i], t.nodeZ[i], r, 0, Math.PI * 2);
+    const add = (p: Path2D, i: number, rr: number) => {
+      p.moveTo(t.nodeX[i] + rr, t.nodeZ[i]);
+      p.arc(t.nodeX[i], t.nodeZ[i], rr, 0, Math.PI * 2);
     };
+    const doneSoFar = Math.max(1, t.doneCount);
     for (let i = 0; i < t.nodeCount; i++) {
       if (t.doneAt[i] < pos) {
-        const col = keyed ? this.keyColor(t, t.colorKey[i]) : C.route;
-        let b = buckets.get(col);
-        if (!b) buckets.set(col, (b = new Path2D()));
-        add(b, i);
-      } else if (t.pushAt[i] < pos && t.doneAt[i] !== t.pushAt[i]) add(frontier, i);
+        let col: string, emph = false;
+        if (t.algorithm === "components") {
+          const id = t.componentIds[t.colorKey[i]] ?? "";
+          col = componentColor(t.colorKey[i], id);
+          emph = id !== "rc0";
+        } else if (t.algorithm === "bfs") col = rampColor(t.maxColorKey > 0 ? Math.floor((t.colorKey[i] / t.maxColorKey) * 16) / 16 : 1);
+        else col = rampColor(Math.floor((t.settleRank[i] / doneSoFar) * 16) / 16);
+        const m = emph ? big : buckets;
+        let b = m.get(col);
+        if (!b) m.set(col, (b = new Path2D()));
+        add(b, i, emph ? r * 1.8 : r);
+      } else if (t.pushAt[i] < pos && t.doneAt[i] !== t.pushAt[i]) add(frontier, i, r * 1.25);
     }
     for (const [col, p] of buckets) {
       ctx.fillStyle = col;
       ctx.fill(p);
     }
-    ctx.fillStyle = C.blue;
-    ctx.fill(frontier);
-    ctx.strokeStyle = C.paper;
-    ctx.lineWidth = Math.max(0.5 / s, r * 0.35);
+    for (const [col, p] of big) {
+      ctx.fillStyle = col;
+      ctx.fill(p);
+      ctx.strokeStyle = C.midnight;
+      ctx.lineWidth = 1 / s;
+      ctx.stroke(p);
+    }
+    ctx.strokeStyle = C.route;
+    ctx.lineWidth = Math.max(1.4 / s, r * 0.45);
     ctx.stroke(frontier);
 
-    // final path, only once the engine has emitted it
+    if (t.algorithm === "dfs") {
+      const bt = new Path2D();
+      for (let j = 0; j < t.backtrackAt.length && t.backtrackAt[j] < pos; j++) {
+        const i = t.backtrackNode[j], q = r * 2.2;
+        bt.rect(t.nodeX[i] - q, t.nodeZ[i] - q, q * 2, q * 2);
+      }
+      ctx.strokeStyle = "rgba(243,240,232,0.75)";
+      ctx.lineWidth = 1.2 / s;
+      ctx.stroke(bt);
+    }
+
+    // final path (lime), only once the engine has emitted it
     if (pos > t.pathAt && t.pathPoints.length > 1) {
-      ctx.strokeStyle = C.paper;
-      ctx.lineWidth = 6 / s;
       ctx.beginPath();
       t.pathPoints.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+      ctx.strokeStyle = C.midnight;
+      ctx.lineWidth = 8 / s;
+      ctx.stroke();
+      ctx.strokeStyle = C.route;
+      ctx.lineWidth = 5 / s;
       ctx.stroke();
     }
     if (this.traceRoute && pos >= t.length) this.drawRoute(this.traceRoute, 1, C.route);
 
-    const cur = pos < t.length ? t.currentNode(pos) : -1;
-    if (cur >= 0) {
+    // current node, enlarged, with its id and value from the event that made it current
+    const k = pos < t.length || t.algorithm !== "components" ? t.currentEvent(pos) : -1;
+    const cur = k >= 0 ? t.currentAt[k] : -1;
+    if (cur >= 0 && pos < t.length) {
+      ctx.beginPath();
+      ctx.arc(t.nodeX[cur], t.nodeZ[cur], 10 / s, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(243,240,232,0.18)";
+      ctx.fill();
       ctx.strokeStyle = C.paper;
       ctx.lineWidth = 2.5 / s;
-      ctx.beginPath();
-      ctx.arc(t.nodeX[cur], t.nodeZ[cur], 9 / s, 0, Math.PI * 2);
       ctx.stroke();
-    }
+      this.currentLabel = { x: t.nodeX[cur], z: t.nodeZ[cur], text: labelFor(t.response.events[k]) };
+    } else this.currentLabel = null;
   }
 
-  private keyColor(t: TraceModel, key: number) {
-    if (key < 0) return "#9AA0AE";
-    if (t.algorithm === "bfs") {
-      const hue = (75 + key * 37) % 360;
-      return `hsl(${hue} 80% 62%)`;
-    }
-    if (t.algorithm === "dfs") {
-      const f = t.maxColorKey > 0 ? key / t.maxColorKey : 0;
-      const step = Math.floor(f * 24) / 24; // quantised so draw calls stay few
-      return `hsl(${Math.round(80 + step * 160)} 80% 62%)`;
-    }
-    if (key === 0) return C.route;
-    return `hsl(${(key * 47 + 200) % 360} 75% 62%)`;
+  private currentLabel: { x: number; z: number; text: string } | null = null;
+
+  private drawCurrentLabel() {
+    if (!this.currentLabel || !this.trace) return;
+    const ctx = this.ctx;
+    const p = this.toScreen(this.currentLabel.x, this.currentLabel.z);
+    ctx.font = `500 12px "JetBrains Mono Variable", ui-monospace, monospace`;
+    const w = ctx.measureText(this.currentLabel.text).width + 14;
+    const x = Math.min(this.w - w - 8, p.x + 14), y = p.y - 30;
+    ctx.fillStyle = "rgba(243,240,232,0.96)";
+    roundRect(ctx, x, y, w, 22, 6);
+    ctx.fill();
+    ctx.fillStyle = C.midnight;
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "start";
+    ctx.fillText(this.currentLabel.text, x + 7, y + 11);
   }
 
   private markerVisible(l: LocationSummary) {
@@ -899,4 +961,14 @@ function drawGlyph(ctx: CanvasRenderingContext2D, shape: GlyphShape, x: number, 
   }
   ctx.fillStyle = color;
   ctx.fill();
+}
+
+/** Short label for the current node: its id and the value the event carries. */
+function labelFor(e: TraceModel["response"]["events"][number] | undefined): string {
+  if (!e) return "";
+  switch (e[0]) {
+    case "pop": case "settle": case "push": return `${e[1]} · ${Number.isInteger(e[2]) ? e[2] : e[2].toFixed(1)}`;
+    case "comp": return `${e[2]} · ${e[1]}`;
+    default: return "";
+  }
 }

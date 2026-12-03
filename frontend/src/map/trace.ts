@@ -2,7 +2,10 @@
 // without replaying. Nothing here is computed beyond what the events state: it only records *when*
 // (at which event index) each node/edge changed state.
 import type { NodeId, Point, TraceAlgorithm, TraceResponse } from "../api";
-import { World, nodePosition } from "./world";
+import { nodePosition } from "./world.ts";
+
+/** The only part of World the decoder needs (edge id → index), so tests can pass a plain map. */
+export interface EdgeIndexSource { edgeIndex: Map<string, number> }
 
 const NEVER = 0x7fffffff;
 
@@ -30,8 +33,21 @@ export class TraceModel {
   readonly componentIds: string[] = [];
   readonly maxColorKey: number;
   readonly unknownEdges: number;
+  readonly response: TraceResponse;
+  // ---- visual states (derived from the same events; Lab rendering only) ----
+  /** Rank of each node in finalisation order (0 = first), -1 if never finalised. */
+  readonly settleRank: Int32Array;
+  readonly doneCount: number;
+  /** DFS: the node whose examine discovered this node before it was settled (-1 for the start). */
+  readonly dfsParent: Int32Array;
+  /** DFS backtrack marks: node the traversal returned to, and the event index of the settle that shows it. */
+  readonly backtrackNode: Int32Array;
+  readonly backtrackAt: Int32Array;
+  /** Components: node count per component id (from the comp events). */
+  readonly componentCounts = new Map<string, number>();
 
-  constructor(readonly response: TraceResponse, world: World) {
+  constructor(response: TraceResponse, world: EdgeIndexSource) {
+    this.response = response;
     const ev = response.events;
     this.algorithm = response.algorithm;
     this.length = ev.length;
@@ -68,6 +84,9 @@ export class TraceModel {
     this.currentAt = new Int32Array(ev.length).fill(-1);
     this.levelAt = new Int32Array(ev.length);
     const exE: number[] = [], exT: number[] = [];
+    const dfsParent = new Int32Array(n).fill(-1), pushParent = new Int32Array(n).fill(-1);
+    const btN: number[] = [], btK: number[] = [];
+    let lastExFrom = -1, prevSettled = -1;
     const compOrd = new Map<string, number>();
     let level = 0, pathAt = NEVER, unknown = 0, maxKey = 0;
     let pathPoints: Point[] = [];
@@ -78,6 +97,7 @@ export class TraceModel {
         case "push": {
           const i = index.get(e[1])!;
           if (this.pushAt[i] === NEVER) this.pushAt[i] = k;
+          pushParent[i] = lastExFrom;
           if (alg === "bfs" || alg === "dfs") {
             if (this.colorKey[i] < 0) this.colorKey[i] = Math.round(e[2]);
           }
@@ -92,11 +112,21 @@ export class TraceModel {
         case "settle": {
           const i = index.get(e[1])!;
           this.currentAt[k] = i;
-          if (this.doneAt[i] === NEVER) this.doneAt[i] = k;
+          if (this.doneAt[i] === NEVER) {
+            this.doneAt[i] = k;
+            if (alg === "dfs") {
+              const parent = pushParent[i];
+              dfsParent[i] = parent;
+              // the traversal resumed from an earlier node: a backtrack to `parent`
+              if (prevSettled >= 0 && parent >= 0 && parent !== prevSettled) { btN.push(parent); btK.push(k); }
+              prevSettled = i;
+            }
+          }
           if (alg === "dfs") this.colorKey[i] = Math.round(e[2]);
           break;
         }
         case "examine": {
+          lastExFrom = index.get(e[2]) ?? -1;
           const ei = world.edgeIndex.get(e[1]);
           if (ei === undefined) unknown++;
           else { exE.push(ei); exT.push(k); }
@@ -112,6 +142,7 @@ export class TraceModel {
             this.componentIds.push(e[1]);
           }
           this.colorKey[i] = c;
+          this.componentCounts.set(e[1], (this.componentCounts.get(e[1]) ?? 0) + 1);
           this.doneAt[i] = k;
           this.pushAt[i] = k;
           this.currentAt[k] = i;
@@ -133,6 +164,21 @@ export class TraceModel {
     this.pathAt = pathAt;
     this.pathPoints = pathPoints;
     this.unknownEdges = unknown;
+    this.dfsParent = dfsParent;
+    this.backtrackNode = Int32Array.from(btN);
+    this.backtrackAt = Int32Array.from(btK);
+    const order: number[] = [];
+    for (let i = 0; i < n; i++) if (this.doneAt[i] !== NEVER) order.push(i);
+    order.sort((a, b) => this.doneAt[a] - this.doneAt[b]);
+    this.settleRank = new Int32Array(n).fill(-1);
+    order.forEach((i, r) => (this.settleRank[i] = r));
+    this.doneCount = order.length;
+  }
+
+  /** Index of the event that made the current node current (≤ pos − 1), or -1. */
+  currentEvent(pos: number): number {
+    for (let k = Math.min(pos, this.length) - 1; k >= 0 && k > pos - 5000; k--) if (this.currentAt[k] >= 0) return k;
+    return -1;
   }
 
   /** Most recent current node at or before position `pos` (pos = events applied). */

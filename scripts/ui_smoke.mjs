@@ -329,46 +329,82 @@ async function phaseNavigate() {
 }
 
 async function phaseLab(reduced) {
+  const fromTo = await evaluate(`[...document.querySelectorAll("[data-panel=ticket] input")].map(i => i.value)`);
   await clickSel(`.ws-ctl[aria-label="Algorithm Lab"]`);
   await waitFor(`document.querySelector(".ws")?.dataset.mode === "lab" && !${labSel}.hidden`);
   const L = labSel;
-  const fromTo = await evaluate(`${L}.textContent`);
+  const scrub = () => evaluate(`Number(${L}.querySelector(".scrubber").value)`);
+  const pressLab = (label) => clickSel(`[data-panel=lab] [aria-label="${label}"]`);
   for (const [label, expected] of [["Dijkstra", "dijkstra"], ["A*", "astar"], ["BFS", "bfs"], ["DFS", "dfs"], ["Components", "components"]]) {
-    await clickButton(label, L);
+    await clickButton(label, `${L}.querySelector(".lab-algos")`);
     const runLabel = `Run ${label}`;
     await waitFor(`[...${L}.querySelectorAll("button")].some(b => b.textContent === ${js(runLabel)})`);
-    const disabled = await evaluate(`[...${L}.querySelectorAll("button")].find(b => b.textContent === ${js(runLabel)}).disabled`);
-    if (disabled) { check(`${label}: run available`, false, "button disabled"); continue; }
+    if (await evaluate(`[...${L}.querySelectorAll("button")].find(b => b.textContent === ${js(runLabel)}).disabled`)) { check(`${label}: run available`, false, "button disabled"); continue; }
     await clickButton(runLabel, L);
-    await waitFor(`/playback/.test(${L}.textContent) && !/Running engine/.test(${L}.textContent)`, 15000, label + " playback");
+    await waitFor(`!/Running engine/.test(${L}.textContent) && Number(${L}.querySelector(".scrubber").max) > 0 && /engine statistics/.test(${L}.textContent)`, 15000, label + " trace");
     const total = await evaluate(`Number(${L}.querySelector(".scrubber").max)`);
-    if (reduced) {
-      const v = await evaluate(`Number(${L}.querySelector(".scrubber").value)`);
-      check(`${label}: reduced motion shows final state without autoplay`, v === total, `${v}/${total}`);
-      continue;
-    }
     await sleep(400);
-    const mid = await evaluate(`Number(${L}.querySelector(".scrubber").value)`);
-    check(`${label}: playback advances`, mid > 0, `${mid}/${total}`);
-    await clickButton("Pause", L);
-    const p1 = await evaluate(`Number(${L}.querySelector(".scrubber").value)`);
-    await clickButton("Step", L);
-    const p2 = await evaluate(`Number(${L}.querySelector(".scrubber").value)`);
-    check(`${label}: pause + step`, p2 === Math.min(total, p1 + 1) || p1 === total, `${p1}→${p2}`);
-    await clickButton("End", L);
+    const mid = await scrub();
+    check(`${label}: playback advances through real events`, mid > 0, `${mid}/${total}`);
+    if (await evaluate(`!!document.querySelector('[data-panel=lab] [aria-label="Pause"]')`)) await pressLab("Pause");
+    const p1 = await scrub();
+    await pressLab("Step forward");
+    const p2 = await scrub();
+    check(`${label}: pause + step`, p2 === Math.min(total, p1 + 1), `${p1}→${p2}`);
+    await pressLab("Step back");
+    check(`${label}: step back`, (await scrub()) === Math.max(0, p2 - 1), `${p2}→${await scrub()}`);
+    const cap = await evaluate(`${L}.querySelector(".lab-caption").textContent`);
+    check(`${label}: caption generated from the current event`, /^(Push|Pop|Settle|Visit|Examine|Relax|Reached|Final path|BFS level|Label|Enqueue|Dequeue)/.test(cap), cap);
+    await pressLab("Jump to end");
     await sleep(150);
-    await shot(`desktop-algo-${expected}`);
+    await shot(`desktop-lab-${expected}`);
     const statsText = await evaluate(`${L}.textContent`);
     check(`${label}: stats from response shown`, /Nodes expanded/.test(statsText) && /Engine runtime/.test(statsText));
-    await clickButton("Reset", L);
-    check(`${label}: reset`, (await evaluate(`Number(${L}.querySelector(".scrubber").value)`)) === 0);
+    if (expected === "components") {
+      const apiC = await api("/algorithm/trace", { algorithm: "components", cost_model: "time", use_default_blocked: true, blocked_edge_ids: [], max_events: 50000 });
+      const legend = await evaluate(`${L}.querySelector(".lab-comp-legend")?.textContent ?? ""`);
+      check("components legend: node counts from comp events", legend.includes(`rc0${apiC.data.result.largest_sizes[0].toLocaleString("en-IN")} nodes`) || legend.includes(`rc0 ${apiC.data.result.largest_sizes[0].toLocaleString("en-IN")} nodes`), legend.slice(0, 80));
+    }
+    await pressLab("Reset");
+    check(`${label}: reset`, (await scrub()) === 0);
   }
-  await clickButton("Compare", L);
-  await waitFor(`!!${L}.querySelector("table.cmp") || /alert-error/.test(${L}.innerHTML)`, 8000, "compare table");
-  check("Dijkstra vs A* comparison shown", await evaluate(`!!${L}.querySelector("table.cmp")`));
-  await clickSel(`.ws-ctl[aria-label="Algorithm Lab"]`);
+  // keyboard: → steps, Space plays and pauses, ] / [ change speed
+  await evaluate(`document.activeElement?.blur()`);
+  await key("ArrowRight", "ArrowRight", 39);
+  check("keyboard → steps one event", (await scrub()) === 1);
+  await key(" ", "Space", 32);
+  await sleep(300);
+  const playing = await scrub();
+  await key(" ", "Space", 32);
+  const paused = await scrub();
+  await sleep(250);
+  check("keyboard Space plays and pauses", playing > 1 && (await scrub()) === paused, `${playing} → ${paused}`);
+  const sp0 = await evaluate(`${L}.querySelector("select").value`);
+  await key("]", "BracketRight", 221);
+  const sp1 = await evaluate(`${L}.querySelector("select").value`);
+  check("keyboard ] raises speed", Number(sp1) > Number(sp0), `${sp0} → ${sp1}`);
+  await key("[", "BracketLeft", 219);
+  // density strip is drawn for the current trace
+  check("density strip present", await evaluate(`(() => { const c = ${L}.querySelector(".lab-density"); return !!c && c.width > 0; })()`));
+
+  // compare Dijkstra vs A*: two canvases, verdict only from the two responses
+  await clickButton("Compare Dijkstra vs A*", L);
+  await waitFor(`!!${L}.querySelector(".lab-compare") && !!${L}.querySelector(".lab-table")`, 15000, "compare view");
+  check("compare shows two synchronised canvases", (await evaluate(`${L}.querySelectorAll(".lab-compare canvas").length`)) === 2);
+  const verdict = await evaluate(`${L}.querySelector(".lab-verdict").textContent`);
+  const nums = verdict.match(/A\* expanded ([\d,]+) nodes, Dijkstra ([\d,]+)/);
+  check("compare verdict restates the engine counts", !!nums && !/faster|speed-up|speedup/i.test(verdict), verdict);
+  await pressLab("Jump to end");
+  await sleep(300);
+  await shot("desktop-lab-compare");
+  await clickButton("Each to its finish", L);
+  await pressLab("Reset");
+  check("compare sync mode toggles", (await evaluate(`${L}.querySelector('.lab-sync [aria-checked="true"]').textContent`)) === "Each to its finish");
+  await clickButton("Close compare", L);
+  await key("Escape", "Escape", 27);
+  await waitFor(`document.querySelector(".ws")?.dataset.mode !== "lab"`, 3000, "Esc closes the Lab");
   const back = await evaluate(`[...document.querySelectorAll("[data-panel=ticket] input")].map(i => i.value)`);
-  check("leaving the Lab preserves from/to", back.length === 2 && back[0] !== "" && back[1] !== "", back.join(" → ") + " | " + fromTo.slice(0, 0));
+  check("leaving the Lab preserves from/to", back.length === 2 && back[0] !== "" && back[1] !== "" && back.join() === fromTo.join(), back.join(" → "));
 }
 
 // ---------- landing ("The Line"): 3D scene, real numbers, chapters, frame rate, leaks, hidden-tab pause
@@ -555,12 +591,15 @@ async function main() {
 async function phaseAlgorithmsReduced() {
   const L = labSel;
   await waitFor(`!${L}.hidden`);
+  check("reduced motion: Lab defaults to step-only speed", (await evaluate(`${L}.querySelector("select").value`)) === "0");
   for (const label of ["BFS", "DFS"]) {
-    await clickButton(label, L);
+    await clickButton(label, `${L}.querySelector(".lab-algos")`);
     await clickButton(`Run ${label}`, L);
-    await waitFor(`/playback/.test(${L}.textContent) && !/Running engine/.test(${L}.textContent)`, 15000);
+    await waitFor(`!/Running engine/.test(${L}.textContent) && Number(${L}.querySelector(".scrubber").max) > 0 && /engine statistics/.test(${L}.textContent)`, 15000);
+    await sleep(300);
     const [v, max] = await evaluate(`[Number(${L}.querySelector(".scrubber").value), Number(${L}.querySelector(".scrubber").max)]`);
-    check(`reduced motion: ${label} shows final state, no autoplay`, v === max && /Play|Replay/.test(await evaluate(`${L}.textContent`)), `${v}/${max}`);
+    const playDisabled = await evaluate(`document.querySelector('[data-panel=lab] .lab-play').disabled`);
+    check(`reduced motion: ${label} opens at its final state, no autoplay (play disabled at step-only)`, v === max && playDisabled, `${v}/${max}`);
   }
 }
 

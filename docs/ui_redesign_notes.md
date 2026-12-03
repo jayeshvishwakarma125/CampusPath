@@ -98,3 +98,22 @@ Landing chunk ≤ 250 kB gzip; the workspace chunk must not contain three.js (`W
   unreachable ✔, no route after blocking (API check) ✔, network error ✔ and server error ✔ (injected in the browser),
   far_from_network ✔ and non-main-component ✔ messaging, About/credits ✔, zoom/fit ✔ (pan via drag is exercised by the
   map-click tests), phone layout (390×844) ✔.
+
+## Phase 3: Algorithm Lab
+
+* Full-screen mode over the same map canvas (base network at 12%), a top bar, a right ledger and a bottom timeline dock.
+  States are replayed only from engine events: frontier = lime ring; finalised = filled on a sequential ramp by
+  finalisation order (BFS: by hop level); examined edges flash in paper for a short window, then stay faint; the current node
+  is enlarged with its id and the value its event carries; the final path is lime. DFS draws its traversal tree
+  (parent = the node whose `examine` discovered it before its last push) and marks backtracks. Components use the
+  Okabe–Ito palette, with rc0 muted and non-main components emphasised; the legend lists real node counts.
+* Dock: reset, step back/forward, play/pause, jump to end, speed (step-only, 30 … 8,000 ev/s), a scrubber over an
+  event-type density strip (push/pop/examine/relax/settle; `comp` counted as settle), and per-event captions from the type
+  and real values. Keyboard: Space, ←/→, [ ], Esc. Reduced motion: step-only speed, traces open at their final state,
+  play disabled until a speed is chosen.
+* Compare: two synchronised canvases (shared camera; "same step count" or "each to its finish"). The verdict line is
+  built only from the two responses (nodes expanded with %, edges examined, equal-cost check); no speed claims.
+* `world.ts` / `trace.ts` use erasable syntax and explicit `.ts` imports so node tests run the real decoder;
+  decoding is unchanged. New visual fields: settle rank, DFS parent/backtracks, component counts, current event.
+* Truncation: the "showing the first N events" note is wired, but no real trace reaches the 50,000-event cap from
+  the UI (largest: DFS, 26,176 events), so it is covered by the API check (`max_events: 10`) only.

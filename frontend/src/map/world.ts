@@ -13,7 +13,10 @@ const GREEN = (t: string) => t === "park" || t === "wood" || t.startsWith("pitch
 /** Uniform grid over world coordinates holding integer ids. */
 class Grid {
   cells = new Map<number, number[]>();
-  constructor(readonly cell: number) {}
+  readonly cell: number;
+  constructor(cell: number) {
+    this.cell = cell;
+  }
   private key(ix: number, iz: number) {
     return (ix + 4096) * 8192 + (iz + 4096);
   }
@@ -103,7 +106,9 @@ export class World {
   private edgeGrid = new Grid(40);
   private buildingGrid = new Grid(60);
 
-  constructor(readonly geo: MapGeometry) {
+  readonly geo: MapGeometry;
+  constructor(geo: MapGeometry) {
+    this.geo = geo;
     this.bounds = geo.bounds;
     const n = geo.edges.length;
     this.edgeIds = new Array(n);
