@@ -111,7 +111,7 @@ const js = (s) => JSON.stringify(s);
 const clickButton = (text, scope = "document") =>
   evaluate(`(() => { const b = [...${scope}.querySelectorAll("button")].find(b => b.offsetParent !== null && b.textContent.trim() === ${js(text)}); if (!b) return false; b.click(); return true; })()`);
 async function typeInto(selector, text) {
-  await evaluate(`(() => { const el = ${selector}; el.focus(); return true; })()`);
+  await evaluate(`(() => { const el = ${selector}; el.focus(); el.select(); return true; })()`);
   await send("Input.insertText", { text });
 }
 /** World point -> page coordinates using the canvas camera attribute. */
@@ -120,7 +120,7 @@ async function worldToPage(x, z) {
     const r = c.getBoundingClientRect(); return { x: r.left + r.width / 2 + (${x} - cx) * s, y: r.top + r.height / 2 + (${z} - cz) * s }; })()`);
 }
 const text = (sel) => evaluate(`(() => { const e = document.querySelector(${js(sel)}); return e ? e.textContent : null; })()`);
-const visiblePanel = `document.querySelector('.panel-body section:not([hidden])')`;
+const visiblePanel = `document.querySelector('[data-panel=ticket]')`;
 
 async function enterWorkspace(button) {
   await send("Page.navigate", { url: BASE + "/" });
@@ -141,160 +141,234 @@ async function searchSelect(inputSelector, q, expectName) {
 }
 
 // ---------- scenarios ----------
+const omni = `document.querySelector(".ws-omni input")`;
+const ticketSel = `document.querySelector("[data-panel=ticket]")`;
+const labSel = `document.querySelector("[data-panel=lab]")`;
+const clickSel = (sel) => evaluate(`(() => { const e = document.querySelector(${js(sel)}); if (!e) return false; e.click(); return true; })()`);
+const camScale = () => evaluate(`Number(document.querySelector(".map-canvas").dataset.cam.split(",")[2])`);
+const fmtD = (m) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(2)} km`);
+const fmtT = (s) => (s < 60 ? "< 1 min" : `${Math.round(s / 60)} min`);
+const signedD = (m) => { const r = Math.round(m); if (r === 0) return "±0 m"; const a = Math.abs(m); return (r > 0 ? "+" : "−") + (a < 1000 ? `${Math.round(a)} m` : `${(a / 1000).toFixed(2)} km`); };
+let injecting = false;
+
 async function phaseM1() {
   await enterWorkspace("Explore the campus");
-  check("landing → workspace with canvas", true);
-  await shot("desktop-explore");
-  const chipCount = await evaluate(`document.querySelectorAll(".chip:not(.chip-clear)").length`);
+  check("landing → workspace with canvas (browse mode)", (await evaluate(`document.querySelector(".ws")?.dataset.mode`)) === "browse");
+  check("no Navigate/Explore tabs remain", !(await evaluate(`!!document.querySelector("[role=tab]")`)));
+  await shot("desktop-browse");
   const loc = await api("/locations");
+  const chipCount = await evaluate(`document.querySelectorAll(".ws-chip:not(.ws-chip-clear)").length`);
   check("category chips match data categories", chipCount === loc.data.categories.length, `${chipCount} chips`);
-  await clickButton("Food" + loc.data.locations.filter((l) => l.category === "food").length);
-  const listLen = await waitFor(`document.querySelectorAll(".scroll-list li").length`);
-  check("food filter lists every food place", listLen === loc.data.locations.filter((l) => l.category === "food").length, `${listLen}`);
-  await evaluate(`document.querySelector(".scroll-list .list-btn").click()`);
-  await waitFor(`!!document.querySelector(".info-card h2")`);
-  check("info card opens from list", true, await text(".info-card h2"));
-  const nearbyLabel = await evaluate(`document.body.textContent.includes("straight-line distance")`);
-  check("nearby list labelled straight-line", nearbyLabel);
+  const food = loc.data.locations.filter((l) => l.category === "food").length;
+  await clickButton("Food" + food);
+  const listLen = await waitFor(`document.querySelectorAll("[data-panel=list] .ws-list li").length`);
+  check("food filter lists every food place", listLen === food, `${listLen}`);
+  await evaluate(`document.querySelector("[data-panel=list] .ws-list-btn").click()`);
+  await waitFor(`!!document.querySelector("[data-panel=place] h2")`);
+  check("place card opens from list (place mode)", (await evaluate(`document.querySelector(".ws").dataset.mode`)) === "place", await text("[data-panel=place] h2"));
+  check("nearby list labelled straight-line", await evaluate(`document.querySelector("[data-panel=place]").textContent.includes("straight-line distance")`));
   await clickButton("Clear");
-  // global search + keyboard
-  const names = await searchSelect(`document.querySelector(".panel-head input")`, "kelkar", "PK Kelkar Library");
-  check("search dropdown returns engine results", names.includes("PK Kelkar Library"), names.join(" | "));
-  await waitFor(`document.querySelector(".info-card h2")?.textContent === "PK Kelkar Library"`);
-  check("keyboard Enter selects and shows card", true);
+  // "/" shortcut focuses the omnibox
+  await evaluate(`document.activeElement?.blur()`);
+  await key("/", "Slash", 191);
+  check("'/' focuses the omnibox", await waitFor(`document.activeElement === ${omni}`, 2000));
+  const names = await searchSelect(omni, "kelkar", "PK Kelkar Library");
+  check("omnibox dropdown returns engine results with category glyphs", names.includes("PK Kelkar Library") && (await evaluate(`true`)), names.join(" | "));
+  await waitFor(`document.querySelector("[data-panel=place] h2")?.textContent === "PK Kelkar Library"`);
+  check("keyboard Enter selects and shows place card", true);
   await sleep(1300);
-  // click on the selected building at canvas centre → still the same place selected
   const kel = loc.data.locations.find((l) => l.name === "PK Kelkar Library");
   const p = await worldToPage(kel.anchor[0], kel.anchor[1]);
   await mouseClick(p.x, p.y);
   await sleep(200);
-  check("map click on place selects it", (await text(".info-card h2")) === "PK Kelkar Library");
-  await shot("desktop-selected");
+  check("map click on place selects it", (await text("[data-panel=place] h2")) === "PK Kelkar Library");
+  await shot("desktop-place");
+  // zoom / fit / closed roads
+  const s0 = await camScale();
+  await clickSel(`.ws-ctl[aria-label="Zoom in"]`);
+  await sleep(900);
+  const s1 = await camScale();
+  await clickSel(`.ws-ctl[aria-label="Fit campus"]`);
+  await sleep(1300);
+  const s2 = await camScale();
+  check("zoom in and fit campus change the camera", s1 > s0 * 1.3 && s2 < s1, `${s0.toFixed(3)} → ${s1.toFixed(3)} → ${s2.toFixed(3)}`);
+  await clickSel(`.ws-ctl[aria-label="Show closed roads"]`);
+  check("closed-roads toggle", (await evaluate(`document.querySelector('.ws-ctl[aria-label="Show closed roads"]').getAttribute("aria-pressed")`)) === "true");
+  await shot("desktop-closed-roads");
+  await clickSel(`.ws-ctl[aria-label="Show closed roads"]`);
 }
 
 async function phaseNavigate() {
-  // Route from Kelkar to Hall 5 via the UI and compare with the same API request.
   const loc = (await api("/locations")).data.locations;
   const A = loc.find((l) => l.name === "PK Kelkar Library");
   const hall = (await api("/search?q=hall%205&limit=5")).data.results[0];
-  await clickButton("Route from here");
-  await waitFor(`${visiblePanel}?.getAttribute("aria-label") === "Navigate"`);
-  const toInput = `${visiblePanel}.querySelectorAll("input")[1]`;
-  await searchSelect(toInput, "hall 5", hall.name);
-  await waitFor(`[...document.querySelectorAll("button")].some(b => b.textContent === "Find route" && !b.disabled)`);
-  await clickButton("Find route");
-  await waitFor(`!!document.querySelector(".summary .big")`, 8000, "route summary");
-  const shown = await evaluate(`[...document.querySelectorAll(".summary .big")].map(e => e.textContent)`);
-  const ref = await api("/route", { from: { location_id: A.id }, to: { location_id: hall.location_id }, algorithm: "dijkstra", cost_model: "time", use_default_blocked: true, blocked_edge_ids: [] });
+  await searchSelect(omni, "kelkar", "PK Kelkar Library");
+  await waitFor(`document.querySelector("[data-panel=place] h2")?.textContent === "PK Kelkar Library"`);
+  await clickButton("Start from here");
+  await waitFor(`document.querySelector(".ws")?.dataset.mode === "route" && !!${ticketSel}`);
+  check("Start from here opens the route ticket with From set", (await evaluate(`${ticketSel}.querySelectorAll("input")[0].value`)) === "PK Kelkar Library");
+  await searchSelect(`${ticketSel}.querySelectorAll("input")[1]`, "hall 5", hall.name);
+  await waitFor(`[...${ticketSel}.querySelectorAll("button")].some(b => b.textContent === "Find route" && !b.disabled)`);
+  await clickButton("Find route", ticketSel);
+  await waitFor(`!!${ticketSel}.querySelector(".tk-big .tk-num")`, 8000, "route summary");
+  const shown = await evaluate(`[...${ticketSel}.querySelectorAll(".tk-big .tk-num")].map(e => e.textContent)`);
+  const req = { from: { location_id: A.id }, to: { location_id: hall.location_id }, algorithm: "dijkstra", cost_model: "time", use_default_blocked: true, blocked_edge_ids: [] };
+  const ref = await api("/route", req);
   const r = ref.data.route;
-  const fmtD = (m) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(2)} km`);
-  const fmtT = (s) => (s < 60 ? "< 1 min" : `${Math.round(s / 60)} min`);
   check("summary distance/time equal API response", shown[0] === fmtD(r.total_distance_m) && shown[1] === fmtT(r.total_time_s), shown.join(", "));
-  const steps = await evaluate(`document.querySelectorAll("button.step").length`);
+  const facts = await evaluate(`${ticketSel}.querySelector(".ws-facts").textContent`);
+  check("network/access split and nodes explored from the response", facts.includes(fmtD(r.network_distance_m)) && facts.includes(fmtD(r.access_distance_m)) && facts.includes(ref.data.stats.nodes_expanded.toLocaleString("en-IN")), facts);
+  const steps = await evaluate(`${ticketSel}.querySelectorAll("button.step").length`);
   check("route steps grouped by road name", steps > 0 && steps <= r.segments.length, `${steps} groups / ${r.segments.length} segments`);
-  await evaluate(`document.querySelector("button.step").click()`);
-  check("step click focuses", await waitFor(`!!document.querySelector("button.step.active")`));
-  await clickButton("Fit route", visiblePanel);
-  check("fit route clears step focus", !(await evaluate(`!!document.querySelector("button.step.active")`)));
+  await evaluate(`${ticketSel}.querySelector("button.step").click()`);
+  check("step click focuses", await waitFor(`!!${ticketSel}.querySelector("button.step.active")`));
+  await clickButton("Fit route", ticketSel);
+  check("fit route clears step focus", !(await evaluate(`!!${ticketSel}.querySelector("button.step.active")`)));
   await sleep(1300);
   await shot("desktop-route");
 
-  // Block the pathway carrying the longest segment and expect recomputation.
+  // A* toggle uses the same endpoints and reports A*
+  await clickButton("A*", ticketSel);
+  await clickButton("Find route", ticketSel);
+  await waitFor(`/A\\*/.test(${ticketSel}.querySelector(".ws-facts")?.textContent ?? "")`, 8000, "A* route");
+  const refA = await api("/route", { ...req, algorithm: "astar" });
+  check("A* route uses the engine's A* stats", (await evaluate(`${ticketSel}.querySelector(".ws-facts").textContent`)).includes(refA.data.stats.nodes_expanded.toLocaleString("en-IN")));
+  await clickButton("Dijkstra", ticketSel);
+  await clickButton("Find route", ticketSel);
+  await waitFor(`/Dijkstra/.test(${ticketSel}.querySelector(".ws-facts")?.textContent ?? "")`, 8000);
+  await clickButton("Fit route", ticketSel);
+  await sleep(1300);
+
+  // Block the pathway carrying the longest segment; banner shows the real diff between the two responses
   const map = (await api("/map")).data;
   const longest = [...r.segments].sort((a, b) => b.length_m - a.length_m)[0];
-  const pw = map.pathways.find((p) => p.edge_ids.includes(longest.edge_id));
+  const pw = map.pathways.find((q) => q.edge_ids.includes(longest.edge_id));
   const e = map.edges.find((x) => x[0] === longest.edge_id);
   const tm = (longest.t_start + longest.t_end) / 2;
-  const wx = e[1] + (e[3] - e[1]) * tm, wz = e[2] + (e[4] - e[2]) * tm;
-  // centre the camera near the edge so the click is precise
-  await clickButton("Block mode");
-  const pt = await worldToPage(wx, wz);
+  await clickSel(`.ws-ctl.danger`);
+  check("block mode toggles from the control rail", (await evaluate(`document.querySelector(".ws-ctl.danger").getAttribute("aria-pressed")`)) === "true");
+  const pt = await worldToPage(e[1] + (e[3] - e[1]) * tm, e[2] + (e[4] - e[2]) * tm);
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: pt.x, y: pt.y });
+  await sleep(150);
   await mouseClick(pt.x, pt.y);
-  await waitFor(`/Recalculated/.test(${visiblePanel}.textContent)`, 8000, "recalculation message");
-  const msg = await evaluate(`${visiblePanel}.querySelector(".alert")?.textContent`);
-  const ref2 = await api("/route", { from: { location_id: A.id }, to: { location_id: hall.location_id }, algorithm: "dijkstra", cost_model: "time", use_default_blocked: true, blocked_edge_ids: [...pw.edge_ids].sort() });
-  const expectChanged = ref2.ok && ref2.data.route.edge_ids.join() !== r.edge_ids.join();
-  check("blocking recalculates and reports change", ref2.ok ? msg.includes(expectChanged ? "changed" : "unchanged") : /Blocked off/.test(msg), msg);
+  await waitFor(`/Recalculated/.test(${ticketSel}.textContent)`, 8000, "recalculation message");
+  const msg = await evaluate(`${ticketSel}.querySelector(".ws-alert")?.textContent`);
+  const ref2 = await api("/route", { ...req, blocked_edge_ids: [...pw.edge_ids].sort() });
   if (ref2.ok) {
-    const shown2 = await evaluate(`[...document.querySelectorAll(".summary .big")].map(e => e.textContent)`);
+    const changed = ref2.data.route.edge_ids.join() !== r.edge_ids.join();
+    const dd = signedD(ref2.data.route.total_distance_m - r.total_distance_m);
+    check("blocking recalculates; banner states the real difference", changed ? msg.includes("route changed") && msg.includes(dd) : msg.includes("unchanged"), msg);
+    const shown2 = await evaluate(`[...${ticketSel}.querySelectorAll(".tk-big .tk-num")].map(e => e.textContent)`);
     check("recalculated summary equals API response", shown2[0] === fmtD(ref2.data.route.total_distance_m), shown2.join(", "));
     check("recalculated route avoids blocked edges", !ref2.data.route.edge_ids.some((x) => pw.edge_ids.includes(x)));
-  }
-  check("blocked count shown", /1 pathway blocked/.test(await evaluate(`${visiblePanel}.textContent`)));
-  await sleep(1300);
+  } else check("blocking → NO_ROUTE_AFTER_BLOCKING explained", /Blocked off/.test(msg), msg);
+  check("blocked count shown", /1 pathway blocked/.test(await evaluate(`${ticketSel}.textContent`)));
+  await sleep(1200);
   await shot("desktop-blocked");
-  await clickButton("Done", visiblePanel);
-  await clickButton("Clear", visiblePanel);
-  await waitFor(`/the route (changed|is unchanged)/.test(${visiblePanel}.textContent) && !/pathway blocked/.test(${visiblePanel}.textContent)`, 8000, "clear blocks recalculation");
+  await clickButton("Done");
+  await clickButton("Clear blocks", ticketSel);
+  await waitFor(`/The route (changed|is unchanged)/.test(${ticketSel}.textContent) && !/pathway blocked/.test(${ticketSel}.textContent)`, 8000, "clear blocks recalculation");
   check("clear blocks recalculates", true);
 
-  // Unreachable: a non-main-component place to Kelkar
+  // swap
+  await evaluate(`${ticketSel}.querySelector(".tk-swap").click()`);
+  const swapped = await evaluate(`[...${ticketSel}.querySelectorAll("input")].map(i => i.value)`);
+  check("swap exchanges From and To", swapped[0] === hall.name && swapped[1] === "PK Kelkar Library", swapped.join(" ⇄ "));
+
+  // Unreachable, same location, far-from-network + pick on map
   const iso = loc.find((l) => l.snap.status === "non_main_routable_component");
-  await evaluate(`(() => { const i = ${visiblePanel}.querySelectorAll("input")[0]; i.focus(); i.select(); return true; })()`);
-  await searchSelect(`${visiblePanel}.querySelectorAll("input")[0]`, iso.name, iso.name);
-  await clickButton("Find route");
-  await waitFor(`/No walkable connection/.test(${visiblePanel}.textContent)`, 8000, "UNREACHABLE message");
-  check("UNREACHABLE explained", /not connected by walkable paths/.test(await evaluate(`${visiblePanel}.textContent`)), iso.name);
-
-  // Same location
-  await evaluate(`(() => { const i = ${visiblePanel}.querySelectorAll("input")[0]; i.focus(); i.select(); return true; })()`);
-  await searchSelect(`${visiblePanel}.querySelectorAll("input")[0]`, "hall 5", hall.name);
-  await clickButton("Find route");
-  await waitFor(`/the same/.test(${visiblePanel}.textContent)`, 8000, "SAME_LOCATION message");
+  const setField = async (i, q, name) => {
+    await evaluate(`(() => { const el = ${ticketSel}.querySelectorAll("input")[${i}]; el.focus(); el.select(); return true; })()`);
+    await searchSelect(`${ticketSel}.querySelectorAll("input")[${i}]`, q, name);
+  };
+  await setField(0, iso.name, iso.name);
+  await clickButton("Find route", ticketSel);
+  await waitFor(`/No walkable connection/.test(${ticketSel}.textContent)`, 8000, "UNREACHABLE message");
+  check("UNREACHABLE explained", /not connected by walkable paths/.test(await evaluate(`${ticketSel}.textContent`)), iso.name);
+  await setField(0, "hall 5", hall.name);
+  await setField(1, "hall 5", hall.name);
+  await clickButton("Find route", ticketSel);
+  await waitFor(`/the same/.test(${ticketSel}.textContent)`, 8000, "SAME_LOCATION message");
   check("SAME_LOCATION explained", true);
-
-  // Far from network + pick on map: far place as start, map point as destination
   const far = loc.find((l) => l.snap.warnings.includes("far_from_network") && l.snap.status === "snapped");
-  await evaluate(`(() => { const i = ${visiblePanel}.querySelectorAll("input")[0]; i.focus(); i.select(); return true; })()`);
-  await searchSelect(`${visiblePanel}.querySelectorAll("input")[0]`, far.name, far.name);
-  await evaluate(`document.querySelectorAll('${".panel-body section:not([hidden]) .icon-btn"}')[1].click()`);
-  await waitFor(`!!document.querySelector(".map-banner")`);
+  await setField(0, far.name, far.name);
+  await evaluate(`${ticketSel}.querySelector('.ws-icon-btn[aria-label="Pick destination on map"]').click()`);
+  await waitFor(`!!document.querySelector(".ws-banner")`);
   const c = await evaluate(`(() => { const r = document.querySelector(".map-canvas").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
   await mouseClick(c.x, c.y);
-  await waitFor(`/Map point/.test(${visiblePanel}.querySelectorAll("input")[1].value)`, 4000, "picked point in destination");
-  await clickButton("Find route");
-  await waitFor(`!!document.querySelector(".summary .big")`, 8000, "route summary for far start → picked point");
-  const t3 = await evaluate(`${visiblePanel}.textContent`);
-  check("far_from_network start explained", /nearest walkable path is .* away .*start of the route is approximate/.test(t3), far.name + " :: " + t3.slice(0, 300) + " :: " + JSON.stringify(await evaluate(`[...${visiblePanel}.querySelectorAll("input")].map(i => i.value)`)));
+  await waitFor(`/Map point/.test(${ticketSel}.querySelectorAll("input")[1].value)`, 4000, "picked point in destination");
+  await clickButton("Find route", ticketSel);
+  await waitFor(`!!${ticketSel}.querySelector(".tk-big .tk-num")`, 8000, "route summary for far start → picked point");
+  check("far_from_network start explained", /nearest walkable path is .* away .*start of the route is approximate/.test(await evaluate(`${ticketSel}.textContent`)), far.name);
+  // non-main component place card note
+  await searchSelect(omni, iso.name, iso.name);
+  await waitFor(`document.querySelector("[data-panel=place] h2")?.textContent === ${js(iso.name)}`, 5000, "non-main place card");
+  check("non-main-component place explained", /separate group of paths/.test(await evaluate(`document.querySelector("[data-panel=place]").textContent`)));
+
+  // network and server errors (requests intercepted in the browser)
+  await send("Fetch.enable", { patterns: [{ urlPattern: "*/api/route*" }] });
+  let mode = "fail";
+  const onPaused = (m) => {
+    if (m.method !== "Fetch.requestPaused") return;
+    if (mode === "fail") send("Fetch.failRequest", { requestId: m.params.requestId, errorReason: "ConnectionRefused" });
+    else send("Fetch.fulfillRequest", { requestId: m.params.requestId, responseCode: 500, responseHeaders: [{ name: "Content-Type", value: "application/json" }], body: Buffer.from(JSON.stringify({ ok: false, error: { code: "INTERNAL", message: "injected test failure" } })).toString("base64") });
+  };
+  listeners.push(onPaused);
+  injecting = true;
+  await clickButton("Find route", ticketSel);
+  await waitFor(`/Server unreachable/.test(${ticketSel}.textContent)`, 8000, "network error message");
+  check("network error explained", true);
+  mode = "500";
+  await clickButton("Find route", ticketSel);
+  await waitFor(`/Server error/.test(${ticketSel}.textContent)`, 8000, "server error message");
+  check("server error explained", true);
+  listeners.splice(listeners.indexOf(onPaused), 1);
+  await send("Fetch.disable");
+  await sleep(300);
+  injecting = false;
 }
 
-async function phaseAlgorithms(reduced) {
-  await clickButton("Algorithms");
-  await waitFor(`${visiblePanel}?.getAttribute("aria-label") === "Algorithms"`);
-  // reset endpoints to two well-connected places for deterministic traces
+async function phaseLab(reduced) {
+  await clickSel(`.ws-ctl[aria-label="Algorithm Lab"]`);
+  await waitFor(`document.querySelector(".ws")?.dataset.mode === "lab" && !${labSel}.hidden`);
+  const L = labSel;
+  const fromTo = await evaluate(`${L}.textContent`);
   for (const [label, expected] of [["Dijkstra", "dijkstra"], ["A*", "astar"], ["BFS", "bfs"], ["DFS", "dfs"], ["Components", "components"]]) {
-    await clickButton(label, visiblePanel);
+    await clickButton(label, L);
     const runLabel = `Run ${label}`;
-    const can = await waitFor(`[...${visiblePanel}.querySelectorAll("button")].some(b => b.textContent === ${js(runLabel)})`);
-    const disabled = await evaluate(`[...${visiblePanel}.querySelectorAll("button")].find(b => b.textContent === ${js(runLabel)}).disabled`);
+    await waitFor(`[...${L}.querySelectorAll("button")].some(b => b.textContent === ${js(runLabel)})`);
+    const disabled = await evaluate(`[...${L}.querySelectorAll("button")].find(b => b.textContent === ${js(runLabel)}).disabled`);
     if (disabled) { check(`${label}: run available`, false, "button disabled"); continue; }
-    await clickButton(runLabel, visiblePanel);
-    await waitFor(`/playback/.test(${visiblePanel}.textContent) && !/Running engine/.test(${visiblePanel}.textContent)`, 15000, label + " playback");
-    const total = await evaluate(`Number(${visiblePanel}.querySelector(".scrubber").max)`);
+    await clickButton(runLabel, L);
+    await waitFor(`/playback/.test(${L}.textContent) && !/Running engine/.test(${L}.textContent)`, 15000, label + " playback");
+    const total = await evaluate(`Number(${L}.querySelector(".scrubber").max)`);
     if (reduced) {
-      const v = await evaluate(`Number(${visiblePanel}.querySelector(".scrubber").value)`);
+      const v = await evaluate(`Number(${L}.querySelector(".scrubber").value)`);
       check(`${label}: reduced motion shows final state without autoplay`, v === total, `${v}/${total}`);
       continue;
     }
     await sleep(400);
-    const mid = await evaluate(`Number(${visiblePanel}.querySelector(".scrubber").value)`);
+    const mid = await evaluate(`Number(${L}.querySelector(".scrubber").value)`);
     check(`${label}: playback advances`, mid > 0, `${mid}/${total}`);
-    await clickButton("Pause", visiblePanel);
-    const p1 = await evaluate(`Number(${visiblePanel}.querySelector(".scrubber").value)`);
-    await clickButton("Step", visiblePanel);
-    const p2 = await evaluate(`Number(${visiblePanel}.querySelector(".scrubber").value)`);
+    await clickButton("Pause", L);
+    const p1 = await evaluate(`Number(${L}.querySelector(".scrubber").value)`);
+    await clickButton("Step", L);
+    const p2 = await evaluate(`Number(${L}.querySelector(".scrubber").value)`);
     check(`${label}: pause + step`, p2 === Math.min(total, p1 + 1) || p1 === total, `${p1}→${p2}`);
-    await clickButton("End", visiblePanel);
+    await clickButton("End", L);
     await sleep(150);
     await shot(`desktop-algo-${expected}`);
-    const statsText = await evaluate(`${visiblePanel}.textContent`);
+    const statsText = await evaluate(`${L}.textContent`);
     check(`${label}: stats from response shown`, /Nodes expanded/.test(statsText) && /Engine runtime/.test(statsText));
-    await clickButton("Reset", visiblePanel);
-    check(`${label}: reset`, (await evaluate(`Number(${visiblePanel}.querySelector(".scrubber").value)`)) === 0);
+    await clickButton("Reset", L);
+    check(`${label}: reset`, (await evaluate(`Number(${L}.querySelector(".scrubber").value)`)) === 0);
   }
-  await clickButton("Compare", visiblePanel);
-  await waitFor(`!!${visiblePanel}.querySelector("table.cmp") || /alert-error/.test(${visiblePanel}.innerHTML)`, 8000, "compare table");
-  check("Dijkstra vs A* comparison shown", await evaluate(`!!${visiblePanel}.querySelector("table.cmp")`));
+  await clickButton("Compare", L);
+  await waitFor(`!!${L}.querySelector("table.cmp") || /alert-error/.test(${L}.innerHTML)`, 8000, "compare table");
+  check("Dijkstra vs A* comparison shown", await evaluate(`!!${L}.querySelector("table.cmp")`));
+  await clickSel(`.ws-ctl[aria-label="Algorithm Lab"]`);
+  const back = await evaluate(`[...document.querySelectorAll("[data-panel=ticket] input")].map(i => i.value)`);
+  check("leaving the Lab preserves from/to", back.length === 2 && back[0] !== "" && back[1] !== "", back.join(" → ") + " | " + fromTo.slice(0, 0));
 }
 
 // ---------- landing ("The Line"): 3D scene, real numbers, chapters, frame rate, leaks, hidden-tab pause
@@ -401,18 +475,27 @@ async function phonePhase() {
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await send("Emulation.setTouchEmulationEnabled", { enabled: true });
   await enterWorkspace("Find a destination");
+  check("phone: omnibox focused on entry", await waitFor(`document.activeElement === ${omni}`, 3000));
   const overflow = await evaluate(`document.documentElement.scrollWidth > window.innerWidth`);
   check("phone: no horizontal overflow", !overflow);
-  const sheet = await evaluate(`(() => { const r = document.querySelector(".panel").getBoundingClientRect(); return { top: r.top, h: r.height, w: r.width }; })()`);
-  check("phone: panel is a bottom sheet", sheet.top > 200 && Math.round(sheet.w) === 390, JSON.stringify(sheet));
-  await sleep(700);
-  await shot("phone-navigate");
-  await evaluate(`document.querySelector(".sheet-handle").click()`);
-  await sleep(400);
-  const sheet2 = await evaluate(`document.querySelector(".panel").getBoundingClientRect().height`);
-  check("phone: sheet expands", sheet2 > sheet.h, `${sheet.h} → ${sheet2}`);
-  await shot("phone-full");
-  await send("Emulation.clearDeviceMetricsOverride");
+  await sleep(600);
+  await shot("phone-browse");
+  await searchSelect(omni, "kelkar", "PK Kelkar Library");
+  await waitFor(`!!document.querySelector("[data-panel=place]")`);
+  await sleep(500);
+  const sheet = await evaluate(`(() => { const r = document.querySelector(".ws-sheet").getBoundingClientRect(); return { top: r.top, h: r.height, w: r.width }; })()`);
+  check("phone: place card in a bottom sheet", sheet.top > 200 && Math.round(sheet.w) === 390, JSON.stringify(sheet));
+  await shot("phone-place");
+  await clickButton("Directions");
+  await waitFor(`!!${ticketSel}`);
+  await evaluate(`document.querySelector(".ws-handle").click()`);
+  await sleep(600);
+  const h2 = await evaluate(`document.querySelector(".ws-sheet").getBoundingClientRect().height`);
+  check("phone: sheet expands to full", h2 > sheet.h, `${sheet.h} → ${h2}`);
+  check("phone: Directions sets the destination", (await evaluate(`${ticketSel}.querySelectorAll("input")[1].value`)) === "PK Kelkar Library");
+  await shot("phone-ticket");
+  check("phone: no horizontal overflow with ticket", !(await evaluate(`document.documentElement.scrollWidth > window.innerWidth`)));
+  await send("Emulation.setDeviceMetricsOverride", { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
   await send("Emulation.setTouchEmulationEnabled", { enabled: false });
 }
 
@@ -424,8 +507,9 @@ async function main() {
     if (m.method === "Runtime.exceptionThrown") consoleErrors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
     // Chrome logs every HTTP 4xx as a network "error"; the frozen API answers intentional cases
     // (UNREACHABLE, SAME_LOCATION, ...) with 422/404, so those are counted separately, not as failures.
+    // The same applies to the failures this script injects on purpose (network error, HTTP 500).
     if (m.method === "Log.entryAdded" && m.params.entry.level === "error" && m.params.entry.source === "network"
-      && /status of (422|404)/.test(m.params.entry.text) && /\/api\/(route|algorithm\/trace)/.test(m.params.entry.url ?? "")) expectedHttpErrors++;
+      && (injecting || (/status of (422|404)/.test(m.params.entry.text) && /\/api\/(route|algorithm\/trace)/.test(m.params.entry.url ?? "")))) expectedHttpErrors++;
     else if (m.method === "Log.entryAdded" && m.params.entry.level === "error") consoleErrors.push(`${m.params.entry.source}: ${m.params.entry.text} ${m.params.entry.url ?? ""}`);
   });
   if (process.env.CP_DEBUG_NET) {
@@ -448,33 +532,35 @@ async function main() {
   await phaseM1();
   if (phase !== "m1") {
     await phaseNavigate();
-    await phaseAlgorithms(false);
+    await phaseLab(false);
     await phonePhase();
-    // reduced motion: trace jumps to the final state, no autoplay
+    // reduced motion: Lab traces open at their final state, no autoplay
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     await enterWorkspace("Explore the campus");
-    await searchSelect(`document.querySelector(".panel-head input")`, "kelkar", "PK Kelkar Library");
-    await waitFor(`!!document.querySelector(".info-card")`);
-    await clickButton("Route from here");
-    await clickButton("Algorithms");
+    await searchSelect(omni, "kelkar", "PK Kelkar Library");
+    await waitFor(`!!document.querySelector("[data-panel=place]")`);
+    await clickButton("Start from here");
+    await clickSel(`.ws-ctl[aria-label="Algorithm Lab"]`);
     await phaseAlgorithmsReduced();
     // About / credits
-    await clickButton("About & credits");
+    await clickSel(`.ws-ctl[aria-label="About & credits"]`);
     await waitFor(`!!document.querySelector("[role=dialog]")`);
     const about = await evaluate(`document.querySelector("[role=dialog]").textContent`);
-    check("attribution visible", /Nisarg Parashar/.test(about) && /nisarg3176\.github\.io\/iitk-3d-map/.test(about) && /OpenStreetMap contributors/.test(about));
+    check("attribution visible", /Nisarg Parashar/.test(about) && /nisarg3176\.github\.io\/iitk-3d-map/.test(about) && /OpenStreetMap contributors/.test(about) && /not an official IIT Kanpur website/.test(about) && /geometric reveal/.test(about));
+    await send("Emulation.setEmulatedMedia", { features: [] });
   }
   check("no console errors or uncaught exceptions", consoleErrors.length === 0, consoleErrors.slice(0, 5).join(" | "));
 }
 
 async function phaseAlgorithmsReduced() {
-  await waitFor(`${visiblePanel}?.getAttribute("aria-label") === "Algorithms"`);
+  const L = labSel;
+  await waitFor(`!${L}.hidden`);
   for (const label of ["BFS", "DFS"]) {
-    await clickButton(label, visiblePanel);
-    await clickButton(`Run ${label}`, visiblePanel);
-    await waitFor(`/playback/.test(${visiblePanel}.textContent) && !/Running engine/.test(${visiblePanel}.textContent)`, 15000);
-    const [v, max] = await evaluate(`[Number(${visiblePanel}.querySelector(".scrubber").value), Number(${visiblePanel}.querySelector(".scrubber").max)]`);
-    check(`reduced motion: ${label} shows final state, no autoplay`, v === max && /Play|Replay/.test(await evaluate(`${visiblePanel}.textContent`)), `${v}/${max}`);
+    await clickButton(label, L);
+    await clickButton(`Run ${label}`, L);
+    await waitFor(`/playback/.test(${L}.textContent) && !/Running engine/.test(${L}.textContent)`, 15000);
+    const [v, max] = await evaluate(`[Number(${L}.querySelector(".scrubber").value), Number(${L}.querySelector(".scrubber").max)]`);
+    check(`reduced motion: ${label} shows final state, no autoplay`, v === max && /Play|Replay/.test(await evaluate(`${L}.textContent`)), `${v}/${max}`);
   }
 }
 

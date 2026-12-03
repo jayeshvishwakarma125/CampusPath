@@ -8,14 +8,12 @@ import type { EnterTarget } from "./landing/Landing";
 // The landing (and three.js) lives in its own lazily loaded chunk; the workspace never imports it.
 const Landing = lazy(() => import("./landing/Landing"));
 
-export type Tab = "navigate" | "explore" | "algorithms";
-
 export interface AppData {
   world: World;
   locations: LocationsResponse;
 }
 
-const TAB_FOR: Record<EnterTarget, Tab> = { explore: "explore", find: "navigate", lab: "algorithms" };
+const MODE_FOR: Record<EnterTarget, "browse" | "lab"> = { explore: "browse", find: "browse", lab: "lab" };
 
 function LandingFallback() {
   return (
@@ -45,7 +43,7 @@ export default function App() {
   return (
     <AnimatePresence mode="wait">
       {entered && data ? (
-        <Workspace key="ws" data={data} initialTab={TAB_FOR[entered]} focusSearch={entered === "find"} onHome={() => setEntered(null)} />
+        <Workspace key="ws" data={data} initialMode={MODE_FOR[entered]} focusSearch={entered === "find"} onHome={() => setEntered(null)} />
       ) : (
         <Suspense key="landing" fallback={<LandingFallback />}>
           <Landing

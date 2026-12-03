@@ -1,7 +1,9 @@
 // Hand-written Canvas 2D map: camera, layers, hit-testing and overlays. World z grows southwards, which
 // matches screen y, so the transform is a plain scale + translate with no axis flip.
 import type { LocationSummary, Point, Route } from "../api";
-import { CATEGORY_COLORS, World } from "./world";
+import { World } from "./world";
+import { CATEGORY_HEX, CATEGORY_SHAPE, type CategoryKey, type GlyphShape } from "../design/palette";
+import { walkerDuration } from "../workspace/logic";
 import { NEVER, TraceModel } from "./trace";
 
 export type MapMode = "select" | "pick-from" | "pick-to" | "block";
@@ -23,13 +25,13 @@ const C = {
   area: "rgba(243,240,232,0.035)",
   green: "rgba(197,243,107,0.07)",
   water: "rgba(91,114,242,0.22)",
-  building: "#262B3A",
-  buildingEdge: "rgba(243,240,232,0.10)",
+  building: "#232736",
+  buildingEdge: "rgba(243,240,232,0.07)",
   buildingHi: "rgba(91,114,242,0.45)",
   buildingSel: "rgba(197,243,107,0.35)",
-  major: "rgba(243,240,232,0.55)",
-  minor: "rgba(243,240,232,0.30)",
-  foot: "rgba(243,240,232,0.20)",
+  major: "rgba(243,240,232,0.5)",
+  minor: "rgba(243,240,232,0.26)",
+  foot: "rgba(243,240,232,0.16)",
   steps: "rgba(229,193,76,0.55)",
   closed: "rgba(239,100,97,0.45)",
   blocked: "#EF6461",
@@ -70,6 +72,11 @@ export class MapView {
   route: Route | null = null;
   private routeProgress = 1;
   private routeAnimStart = 0;
+  /** Previous route shown at 25% while a recalculated one draws (after blocking). */
+  ghostRoute: Route | null = null;
+  private walkerStart = 0;
+  /** 0..1 dimming of the base network (Algorithm Lab). */
+  networkDim = 0;
   stepFocus: StepFocus | null = null;
   pins: { from?: Point; to?: Point } = {};
   trace: TraceModel | null = null;
@@ -121,13 +128,15 @@ export class MapView {
     this.request();
   }
 
-  setRoute(r: Route | null, animate: boolean) {
+  setRoute(r: Route | null, animate: boolean, ghost: Route | null = null) {
     const changed = r !== this.route;
     this.route = r;
+    if (changed) this.ghostRoute = ghost;
     if (changed && r && animate && !reducedMotion()) {
       this.routeProgress = 0;
       this.routeAnimStart = performance.now();
-    } else this.routeProgress = 1;
+    } else if (changed) this.routeProgress = 1;
+    this.walkerStart = this.routeAnimStart + 900;
     this.request();
   }
 
@@ -149,15 +158,22 @@ export class MapView {
     return { x: (x - this.cam.cx) * this.cam.scale + this.w / 2, y: (z - this.cam.cz) * this.cam.scale + this.h / 2 };
   }
 
-  /** Screen pixels covered at the bottom (phone bottom sheet); fits and fly-tos use the area above it. */
+  /** Screen pixels covered by UI (phone sheet at the bottom; floating panels at the sides on desktop).
+   *  Fits and fly-tos frame their target inside the remaining area. */
   insetBottom = 0;
+  insetLeft = 0;
+  insetRight = 0;
+  insetTop = 0;
 
   private cameraFor(b: [number, number, number, number], pad: number, maxScale = 4): Camera {
     const bw = Math.max(b[2] - b[0], 20), bh = Math.max(b[3] - b[1], 20);
-    const availH = Math.max(80, this.h - this.insetBottom);
-    const padPx = Math.min(this.w, availH) * pad + 24;
-    const s = clamp(Math.min((this.w - padPx * 2) / bw, (availH - padPx * 2) / Math.max(bh, 1)), MIN_SCALE, maxScale);
-    return { cx: (b[0] + b[2]) / 2, cz: (b[1] + b[3]) / 2 + (this.h - availH) / 2 / s, scale: s };
+    const availW = Math.max(120, this.w - this.insetLeft - this.insetRight);
+    const availH = Math.max(80, this.h - this.insetBottom - this.insetTop);
+    const padPx = Math.min(availW, availH) * pad + 24;
+    const s = clamp(Math.min((availW - padPx * 2) / bw, (availH - padPx * 2) / Math.max(bh, 1)), MIN_SCALE, maxScale);
+    // shift the camera so the bbox centre lands in the centre of the free area
+    const dx = (this.insetRight - this.insetLeft) / 2, dy = (this.insetBottom - this.insetTop) / 2;
+    return { cx: (b[0] + b[2]) / 2 + dx / s, cz: (b[1] + b[3]) / 2 + dy / s, scale: s };
   }
 
   fitBounds(b: [number, number, number, number], animate = true, pad = 0.08, maxScale = 4) {
@@ -186,7 +202,8 @@ export class MapView {
 
   flyToPoint(p: Point, scale?: number) {
     const s = clamp(scale ?? Math.max(this.cam.scale, 2.2), MIN_SCALE, MAX_SCALE);
-    this.flyTo({ cx: p[0], cz: p[1] + Math.min(this.insetBottom, this.h - 80) / 2 / s, scale: s });
+    const dx = (this.insetRight - this.insetLeft) / 2, dy = (Math.min(this.insetBottom, this.h - 80) - this.insetTop) / 2;
+    this.flyTo({ cx: p[0] + dx / s, cz: p[1] + dy / s, scale: s });
   }
 
   zoomBy(f: number, sx = this.w / 2, sy = this.h / 2, animate = true) {
@@ -219,9 +236,10 @@ export class MapView {
       this.cb.onCameraChange?.(this.cam);
     }
     if (this.routeProgress < 1) {
-      this.routeProgress = Math.min(1, (now - this.routeAnimStart) / 1100);
+      this.routeProgress = Math.min(1, (now - this.routeAnimStart) / 900);
       again = again || this.routeProgress < 1;
     }
+    if (this.route && this.route.geometry.length > 1 && !reducedMotion() && !this.trace) again = true;
     this.draw();
     // read-only camera for automated UI checks (scripts/ui_smoke.mjs)
     this.canvas.dataset.cam = `${this.cam.cx.toFixed(3)},${this.cam.cz.toFixed(3)},${this.cam.scale.toFixed(5)}`;
@@ -243,6 +261,7 @@ export class MapView {
     this.setWorldTransform();
     const px = (n: number) => n / s;
 
+    ctx.globalAlpha = 1 - 0.88 * this.networkDim;
     ctx.fillStyle = C.area;
     ctx.fill(this.world.otherAreaLayer, "evenodd");
     ctx.fillStyle = C.green;
@@ -286,6 +305,7 @@ export class MapView {
       ctx.lineWidth = roadW(1.2);
       ctx.stroke(this.world.stepsLayer);
     }
+    ctx.globalAlpha = 1;
     if (this.showClosed) {
       ctx.strokeStyle = C.closed;
       ctx.lineWidth = roadW(1.4);
@@ -296,11 +316,16 @@ export class MapView {
 
     // user-blocked pathways
     if (this.blockedPathways.size) {
+      // hatching: short wide dashes across a thin solid core
       ctx.strokeStyle = C.blocked;
-      ctx.lineWidth = px(3.5);
-      ctx.setLineDash([px(6), px(5)]);
+      ctx.lineCap = "butt";
+      ctx.lineWidth = px(9);
+      ctx.setLineDash([px(1.6), px(3)]);
       for (const pi of this.blockedPathways) ctx.stroke(this.blockedPath(pi));
       ctx.setLineDash([]);
+      ctx.lineWidth = px(1.6);
+      for (const pi of this.blockedPathways) ctx.stroke(this.blockedPath(pi));
+      ctx.lineCap = "round";
     }
     if (this.mode === "block" && this.hoverPathway >= 0) {
       ctx.strokeStyle = this.blockedPathways.has(this.hoverPathway) ? C.paper : C.blocked;
@@ -311,7 +336,13 @@ export class MapView {
     }
 
     if (this.trace) this.drawTrace(this.trace, this.tracePos);
+    if (this.ghostRoute && this.route) {
+      ctx.globalAlpha = 0.25;
+      this.drawRoute(this.ghostRoute, 1, C.paper, false);
+      ctx.globalAlpha = 1;
+    }
     if (this.route) this.drawRoute(this.route, this.routeProgress, C.route);
+    if (this.route && this.routeProgress >= 1 && !this.trace && !reducedMotion()) this.drawWalker(this.route);
     if (this.stepFocus) this.drawStepFocus(this.stepFocus);
 
     // ---- screen space ----
@@ -330,7 +361,38 @@ export class MapView {
     return p;
   }
 
-  private drawRoute(r: Route, progress: number, color: string) {
+  private drawWalker(r: Route) {
+    const g = r.geometry;
+    if (g.length < 2) return;
+    const dur = walkerDuration(r.total_time_s);
+    const f = (((performance.now() - this.walkerStart) % dur) + dur) % dur / dur;
+    let total = 0;
+    for (let i = 1; i < g.length; i++) total += Math.hypot(g[i][0] - g[i - 1][0], g[i][1] - g[i - 1][1]);
+    let target = total * f, x = g[0][0], z = g[0][1];
+    for (let i = 1; i < g.length; i++) {
+      const seg = Math.hypot(g[i][0] - g[i - 1][0], g[i][1] - g[i - 1][1]);
+      if (target <= seg) {
+        const t = seg > 0 ? target / seg : 0;
+        x = g[i - 1][0] + (g[i][0] - g[i - 1][0]) * t;
+        z = g[i - 1][1] + (g[i][1] - g[i - 1][1]) * t;
+        break;
+      }
+      target -= seg;
+      x = g[i][0];
+      z = g[i][1];
+    }
+    const s = this.cam.scale;
+    const ctx = this.ctx;
+    ctx.beginPath();
+    ctx.arc(x, z, 5.5 / s, 0, Math.PI * 2);
+    ctx.fillStyle = C.midnight;
+    ctx.fill();
+    ctx.lineWidth = 2.5 / s;
+    ctx.strokeStyle = C.route;
+    ctx.stroke();
+  }
+
+  private drawRoute(r: Route, progress: number, color: string, connectors = true) {
     const ctx = this.ctx;
     const s = this.cam.scale;
     const g = r.geometry;
@@ -338,7 +400,7 @@ export class MapView {
     ctx.strokeStyle = "rgba(243,240,232,0.7)";
     ctx.lineWidth = 2 / s;
     ctx.setLineDash([4 / s, 4 / s]);
-    for (const ep of [r.from, r.to]) {
+    for (const ep of connectors ? [r.from, r.to] : []) {
       ctx.beginPath();
       ctx.moveTo(ep.query_point[0], ep.query_point[1]);
       ctx.lineTo(ep.snap_point[0], ep.snap_point[1]);
@@ -348,7 +410,7 @@ export class MapView {
     if (g.length < 2) return;
     let total = 0;
     for (let i = 1; i < g.length; i++) total += Math.hypot(g[i][0] - g[i - 1][0], g[i][1] - g[i - 1][1]);
-    const target = total * easeInOut(progress);
+    const target = total * progress; // linear stroke
     const path = new Path2D();
     path.moveTo(g[0][0], g[0][1]);
     let acc = 0;
@@ -362,11 +424,14 @@ export class MapView {
       path.lineTo(g[i][0], g[i][1]);
       acc += seg;
     }
-    ctx.strokeStyle = "rgba(23,26,36,0.85)";
-    ctx.lineWidth = 9 / s;
+    ctx.strokeStyle = "rgba(23,26,36,0.9)";
+    ctx.lineWidth = 10 / s;
+    ctx.stroke(path);
+    ctx.strokeStyle = "rgba(243,240,232,0.9)";
+    ctx.lineWidth = 7 / s;
     ctx.stroke(path);
     ctx.strokeStyle = color;
-    ctx.lineWidth = 5 / s;
+    ctx.lineWidth = 4.5 / s;
     ctx.stroke(path);
   }
 
@@ -481,7 +546,7 @@ export class MapView {
     this.markers = [];
     const occupied: [number, number, number, number][] = [];
     const showLabels = s >= 1.6;
-    ctx.font = "600 11px system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
+    ctx.font = UI_FONT(600, 11);
     ctx.textBaseline = "middle";
     const ordered = [...this.locations].sort((a, b) => (a.kind === "blk" ? 1 : 0) - (b.kind === "blk" ? 1 : 0));
     for (const l of ordered) {
@@ -491,15 +556,12 @@ export class MapView {
       const selected = l.id === this.selectedId;
       const hover = l.id === this.hoverLoc;
       const r = selected ? 7 : hover ? 6 : s < 1 ? 3.5 : 4.5;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, r + 1.5, 0, Math.PI * 2);
-      ctx.fillStyle = C.midnight;
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = CATEGORY_COLORS[l.category] ?? "#9AA0AE";
-      ctx.fill();
+      const key = (l.category in CATEGORY_HEX ? l.category : "uncategorised") as CategoryKey;
+      drawGlyph(ctx, CATEGORY_SHAPE[key], p.x, p.y, r + 2, C.midnight, true);
+      drawGlyph(ctx, CATEGORY_SHAPE[key], p.x, p.y, r, CATEGORY_HEX[key], false);
       if (selected) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r + 5, 0, Math.PI * 2);
         ctx.strokeStyle = C.route;
         ctx.lineWidth = 2;
         ctx.stroke();
@@ -519,7 +581,7 @@ export class MapView {
     }
     // unlinked building names at high zoom
     if (s >= 2.4) {
-      ctx.font = "500 10px system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
+      ctx.font = SERIF_FONT(14);
       ctx.textAlign = "center";
       for (const b of this.world.buildings) {
         if (!b.name || b.locationId) continue;
@@ -529,7 +591,7 @@ export class MapView {
         const box: [number, number, number, number] = [p.x - w / 2, p.y - 6, p.x + w / 2, p.y + 6];
         if (occupied.some((o) => overlap(o, box))) continue;
         occupied.push(box);
-        ctx.fillStyle = "rgba(243,240,232,0.55)";
+        ctx.fillStyle = "rgba(243,240,232,0.6)";
         ctx.fillText(b.name, p.x, p.y);
       }
       ctx.textAlign = "start";
@@ -587,7 +649,7 @@ export class MapView {
     }
     if (!text) return;
     const ctx = this.ctx;
-    ctx.font = "600 12px system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
+    ctx.font = UI_FONT(600, 12);
     const w = ctx.measureText(text).width + 16;
     let x = this.hoverScreen.x + 14, y = this.hoverScreen.y + 14;
     if (x + w > this.w - 4) x = this.hoverScreen.x - w - 10;
@@ -787,3 +849,54 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 }
 
 export { NEVER };
+
+const UI_FONT = (weight: number, size: number) => `${weight} ${size}px "Inter Tight Variable", system-ui, -apple-system, "Segoe UI", sans-serif`;
+const SERIF_FONT = (size: number) => `italic 400 ${size}px "Instrument Serif", Georgia, serif`;
+
+/** Category glyph on canvas (same shapes as design/icons.tsx); outline=true draws a backing halo. */
+function drawGlyph(ctx: CanvasRenderingContext2D, shape: GlyphShape, x: number, y: number, r: number, color: string, halo: boolean) {
+  ctx.beginPath();
+  switch (shape) {
+    case "square": ctx.rect(x - r * 0.85, y - r * 0.85, r * 1.7, r * 1.7); break;
+    case "diamond": ctx.moveTo(x, y - r * 1.15); ctx.lineTo(x + r * 1.15, y); ctx.lineTo(x, y + r * 1.15); ctx.lineTo(x - r * 1.15, y); ctx.closePath(); break;
+    case "triangle": ctx.moveTo(x, y - r * 1.15); ctx.lineTo(x + r * 1.1, y + r * 0.85); ctx.lineTo(x - r * 1.1, y + r * 0.85); ctx.closePath(); break;
+    case "hexagon":
+      for (let i = 0; i < 6; i++) {
+        const a = Math.PI / 6 + (i * Math.PI) / 3;
+        if (i) ctx.lineTo(x + Math.cos(a) * r * 1.05, y + Math.sin(a) * r * 1.05);
+        else ctx.moveTo(x + Math.cos(a) * r * 1.05, y + Math.sin(a) * r * 1.05);
+      }
+      ctx.closePath();
+      break;
+    case "star":
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.55 : r * 1.25;
+        if (i) ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+        else ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+      }
+      ctx.closePath();
+      break;
+    case "cross": {
+      const a = r * 0.42, b = r * 1.1;
+      ctx.moveTo(x - a, y - b); ctx.lineTo(x + a, y - b); ctx.lineTo(x + a, y - a); ctx.lineTo(x + b, y - a); ctx.lineTo(x + b, y + a);
+      ctx.lineTo(x + a, y + a); ctx.lineTo(x + a, y + b); ctx.lineTo(x - a, y + b); ctx.lineTo(x - a, y + a); ctx.lineTo(x - b, y + a);
+      ctx.lineTo(x - b, y - a); ctx.lineTo(x - a, y - a); ctx.closePath();
+      break;
+    }
+    case "ring":
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      if (!halo) {
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(x, y, r * 0.45, 0, Math.PI * 2);
+        ctx.fillStyle = "#171A24";
+        ctx.fill();
+        return;
+      }
+      break;
+    default: ctx.arc(x, y, r, 0, Math.PI * 2);
+  }
+  ctx.fillStyle = color;
+  ctx.fill();
+}

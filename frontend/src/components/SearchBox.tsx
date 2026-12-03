@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { api, describeError, type SearchResult } from "../api";
 import { useDebounced } from "../util";
-import { CATEGORY_COLORS, CATEGORY_LABELS } from "../map/world";
+import { CATEGORY_LABELS } from "../map/world";
+import { CategoryGlyph, Icon } from "../design/icons";
 
 interface Props {
   placeholder: string;
@@ -10,6 +11,10 @@ interface Props {
   onSelect(r: SearchResult): void;
   onClear?(): void;
   autoFocus?: boolean;
+  variant?: "omnibox" | "field";
+  inputRef?: React.MutableRefObject<HTMLInputElement | null>;
+  /** Shortcut hint shown inside the omnibox (e.g. "/"). */
+  hint?: string;
 }
 
 function Highlight({ text, q }: { text: string; q: string }) {
@@ -30,7 +35,7 @@ function Highlight({ text, q }: { text: string; q: string }) {
 }
 
 /** Debounced /api/search combobox with keyboard navigation. Results come from the engine's trie/hash search. */
-export default function SearchBox({ placeholder, label, value, onSelect, onClear, autoFocus }: Props) {
+export default function SearchBox({ placeholder, label, value, onSelect, onClear, autoFocus, variant = "field", inputRef, hint }: Props) {
   const [q, setQ] = useState(value ?? "");
   const [open, setOpen] = useState(false);
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -105,11 +110,13 @@ export default function SearchBox({ placeholder, label, value, onSelect, onClear
 
   const showList = open && editing.current && q.trim().length > 0;
   return (
-    <div className="search" ref={wrap}>
+    <div className={"search search-" + variant} ref={wrap}>
+      {variant === "omnibox" && <Icon name="search" size={18} className="search-icon" />}
       <label className="sr-only" htmlFor={listId + "-in"}>{label}</label>
       <input
         id={listId + "-in"}
-        className="input"
+        className={variant === "omnibox" ? "omni-input" : "input"}
+        ref={(el) => { if (inputRef) inputRef.current = el; }}
         type="search"
         role="combobox"
         aria-expanded={showList}
@@ -130,6 +137,7 @@ export default function SearchBox({ placeholder, label, value, onSelect, onClear
         onFocus={() => setOpen(true)}
         onKeyDown={onKey}
       />
+      {hint && !q && <kbd className="omni-hint" aria-hidden="true">{hint}</kbd>}
       {showList && (
         <ul className="search-list" id={listId} role="listbox">
           {state === "loading" && results.length === 0 && <li className="search-msg">Searching…</li>}
@@ -150,7 +158,7 @@ export default function SearchBox({ placeholder, label, value, onSelect, onClear
               }}
               onPointerEnter={() => setActive(i)}
             >
-              <span className="dot" style={{ background: CATEGORY_COLORS[r.category] }} aria-hidden="true" />
+              <CategoryGlyph category={r.category} size={15} />
               <span className="search-name"><Highlight text={r.name} q={q} /></span>
               <span className="search-cat">{CATEGORY_LABELS[r.category] ?? r.category}</span>
             </li>

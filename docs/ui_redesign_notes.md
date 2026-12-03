@@ -78,3 +78,23 @@ Landing chunk ≤ 250 kB gzip; the workspace chunk must not contain three.js (`W
   contexts 0 in the workspace every time, phone overflow, "Find a destination" focuses search, reduced motion → poster,
   no console errors. Frame rate under SwiftShader: 30–60 fps at 1440×900 (indicative only). On slower runs the
   performance guard (>24 ms average) switches picking off, as designed. Picking is then verified at 760×520.
+
+## Phase 2: workspace
+
+* The tabs are gone. Modes: browse → place → route (`data-mode` on `.ws`); the Lab is separate. Omnibox ("Where to?", `/`),
+  category chips with real counts, place card (right), route ticket (bottom-left; on phones a three-snap sheet), and a
+  control rail (zoom, fit, closed roads, block mode, Lab, About) with Home at top-left.
+* Map: category glyph markers (shape per category), italic serif names for unlinked buildings at zoom, quieter
+  buildings and roads. The route is a lime stroke with a paper casing, drawn linearly in 900 ms. Then a walker dot loops
+  at a compressed pace from `total_time_s` (1 walking minute ≈ 0.6 s, clamped 2.5–16 s); reduced motion: no dot.
+  Blocked pathways are hatched red. After a recalculation the old route stays as a 25% ghost.
+* The recalculation banner shows the real difference between the two responses (`routeDiff`: distance and time
+  deltas from their own totals; identity = edges + snapped end edges).
+* Fits frame their target inside the area left free by the visible panels (measured insets).
+* Parity checklist, all verified once in `scripts/ui_smoke.mjs` (headless Chrome): search + keyboard ✔, `/` shortcut ✔,
+  select place (list, search, map click) ✔, info card + nearby ✔, category filter ✔, from/to via place card, search and
+  map pick ✔, swap ✔, Dijkstra/A* ✔, route draw + summary numbers equal the API ✔, step focus + fit route ✔,
+  block/unblock + auto recalculation + diff numbers + clear blocks ✔, closed-roads toggle ✔, errors: same location ✔,
+  unreachable ✔, no route after blocking (API check) ✔, network error ✔ and server error ✔ (injected in the browser),
+  far_from_network ✔ and non-main-component ✔ messaging, About/credits ✔, zoom/fit ✔ (pan via drag is exercised by the
+  map-click tests), phone layout (390×844) ✔.

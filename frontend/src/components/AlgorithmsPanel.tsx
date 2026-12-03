@@ -3,7 +3,7 @@ import { api, describeError, type RouteRequest, type RouteResponse, type TraceAl
 import type { MapView } from "../map/MapView";
 import { TraceModel } from "../map/trace";
 import type { World } from "../map/world";
-import { endpointLabel, endpointRequest, type Endpoint } from "./Workspace";
+import { endpointLabel, endpointRequest, type Endpoint } from "../workspace/types";
 import { fmtDistance, fmtInt, fmtMinutes, usePrefersReducedMotion } from "../util";
 
 interface Props {

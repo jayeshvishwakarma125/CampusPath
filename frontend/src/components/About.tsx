@@ -26,15 +26,15 @@ export default function About({ open, onClose }: { open: boolean; onClose(): voi
             exit={{ y: 16, opacity: 0 }}
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 id="about-title">About &amp; credits</h2>
+            <h2 id="about-title" className="t-title">About &amp; credits</h2>
             <p>
               CampusPath is built on the dataset of the original <strong>IIT Kanpur 3D Map</strong> project by{" "}
               <strong>Nisarg Parashar</strong>, used with the creator's permission for educational, non-commercial use:{" "}
               <a href="https://nisarg3176.github.io/iitk-3d-map/" target="_blank" rel="noreferrer noopener">nisarg3176.github.io/iitk-3d-map</a>.
             </p>
             <p>
-              Parts of the data may derive from OpenStreetMap (OSM identifiers are present in the dataset):
-              © OpenStreetMap contributors. This attribution is pending confirmation with the dataset creator.
+              Parts of the data probably derive from OpenStreetMap (OSM identifiers are present in the dataset):
+              © OpenStreetMap contributors. This attribution is to be confirmed with the dataset creator.
             </p>
             <p>
               Routing, search and the algorithm traces come from our own independent C++ engine. The reference JavaScript
@@ -45,8 +45,11 @@ export default function About({ open, onClose }: { open: boolean; onClose(): voi
               <li>Closed roads come from the original project's author and are not independently verified.</li>
               <li>Routes start and end at the nearest walkable path; this is not a verified entrance.</li>
               <li>This is not accessibility information (steps are a road type only).</li>
+              <li>The landing's opening animation is a geometric reveal, not an algorithm run.</li>
+              <li>Heights shown only where the dataset records floors; other buildings are neutral blocks; vertical scale is stylised.</li>
             </ul>
-            <button className="btn btn-primary" onClick={onClose}>Close</button>
+            <p><strong>A student project, not an official IIT Kanpur website.</strong></p>
+            <button className="ws-btn ws-btn-dark" onClick={onClose}>Close</button>
           </motion.div>
         </motion.div>
       )}
