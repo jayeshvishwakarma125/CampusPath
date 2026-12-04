@@ -188,7 +188,7 @@ button.tk-step:hover { background: var(--border); }
   .search-omnibox .search-list { left: -16px; right: -48px; }
   .ws-chips { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; scrollbar-width: none; margin: 0 calc(var(--s-2) * -1) 0 -56px; padding: 0 var(--s-2); }
   .ws-chip { flex: none; }
-  .ws-controls { top: 128px; right: var(--s-2); transform: none; gap: 4px; }
+  .ws-controls { top: 128px; bottom: auto; margin: 0; max-height: none; right: var(--s-2); transform: none; gap: 4px; }
   .ws-sheet { z-index: 6; }
   .ws-ctl-gap { height: 2px; }
   .ws-sheet {
@@ -228,6 +228,14 @@ button.tk-step:hover { background: var(--border); }
   .ws-chip { padding: 0 10px; }
 }
 .ws-controls { gap: 8px; }
+/* Toolbar fix: the nav is a framer-motion element whose inline transform (its x entrance) replaced the CSS
+   translateY(-50%), so the column started at the vertical middle and ran ~408 px down, pushing About & Credits off
+   short screens. Centre it without transform, in the band between the chips (128 px) and the bottom edge. */
+.ws-controls { top: 128px; bottom: 16px; height: fit-content; max-height: calc(100% - 144px); margin: auto 0; transform: none; }
+@media (max-height: 600px) {
+  /* short windows: tighter spacing first; scrolling is only a fallback if even that cannot fit */
+  .ws-controls { gap: 4px; overflow-y: auto; scrollbar-width: none; }
+}
 .ws-ctl { width: 44px; height: 44px; }
 .ws-slot-left { flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 8px; width: 400px; max-width: calc(100% - 32px); }
 /* polish: the ticket may use the free height (top stays below the chips), so distance, time, breakdown, blocked
@@ -259,7 +267,7 @@ button.tk-step:hover { background: var(--border); }
 }
 @media (max-width: 760px) {
   /* phone: controls as one row under the chips, so the map keeps its full width */
-  .ws-controls { top: 112px; left: auto; right: 8px; transform: none; flex-direction: row; justify-content: flex-end; flex-wrap: nowrap; gap: 8px; }
+  .ws-controls { top: 112px; bottom: auto; margin: 0; max-height: none; overflow: visible; left: auto; right: 8px; transform: none; flex-direction: row; justify-content: flex-end; flex-wrap: nowrap; gap: 8px; }
 }
 /* phone overflow menu (R4): theme, closed roads, block mode, About */
 .ws-more { position: relative; }
