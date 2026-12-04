@@ -13,6 +13,7 @@ import type {
 } from "./types";
 
 export * from "./types";
+import { apiBase } from "./base";
 
 export type ClientErrorCode = ApiErrorBody["code"] | "NETWORK" | "BAD_RESPONSE" | "ABORTED";
 
@@ -28,7 +29,12 @@ export class ApiError extends Error {
   }
 }
 
-const BASE = "/api";
+/**
+ * API origin. Unset (local dev through the Vite proxy, or the build served by backend/server.py): same origin, "/api".
+ * Deployed frontend (Vercel): VITE_API_BASE_URL = the backend's public origin, e.g. https://campuspath-api.onrender.com
+ * (a trailing "/" or "/api" is normalised away).
+ */
+const BASE = apiBase(import.meta.env.VITE_API_BASE_URL as string | undefined); // see api/base.ts
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;

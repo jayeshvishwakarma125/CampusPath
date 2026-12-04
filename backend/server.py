@@ -8,9 +8,12 @@ serialises engine access, restarts the engine if it dies and serves static data 
 Every API response uses the contract envelope: {ok: true, data, meta} or {ok: false, error: {code, message}}.
 """
 import argparse
+import fnmatch
 import gzip
 import json
 import mimetypes
+import os
+import signal
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -28,6 +31,21 @@ CONTRACT_VERSION = "1.0.0"
 HTTP_STATUS = {"INVALID_JSON": 400, "INVALID_REQUEST": 400, "UNKNOWN_LOCATION": 404, "INTERNAL": 500}
 MAX_BODY = 1 << 20
 DIST = ROOT / "frontend" / "dist"
+
+# Deployment (environment, all optional; defaults keep local behaviour unchanged):
+#   HOST / PORT          bind address and port (Render sets PORT; the Docker image sets HOST=0.0.0.0)
+#   CORS_ALLOW_ORIGINS   comma-separated allowed browser origins, shell-style wildcards allowed
+#                        (e.g. "https://campuspath.vercel.app,https://campuspath-*.vercel.app"); unset or "*" = any
+CORS_ORIGINS = [o.strip().rstrip("/") for o in os.environ.get("CORS_ALLOW_ORIGINS", "*").split(",") if o.strip()]
+
+
+def cors_origin(origin):
+    """Value for Access-Control-Allow-Origin, or None when the request origin is not allowed."""
+    if not CORS_ORIGINS or "*" in CORS_ORIGINS:
+        return "*"
+    if origin and any(fnmatch.fnmatchcase(origin.rstrip("/"), pat) for pat in CORS_ORIGINS):
+        return origin
+    return None
 
 
 def status_for(code):
@@ -85,7 +103,7 @@ def make_handler(app):
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(data)))
-            self.send_header("Access-Control-Allow-Origin", "*")
+            self._cors()
             self.send_header("Cache-Control", "no-store")
             if gz:
                 self.send_header("Content-Encoding", "gzip")
@@ -131,10 +149,17 @@ def make_handler(app):
                 return None
             return body
 
+        def _cors(self):
+            allow = cors_origin(self.headers.get("Origin"))
+            if allow:
+                self.send_header("Access-Control-Allow-Origin", allow)
+            if allow != "*":
+                self.send_header("Vary", "Origin")
+
         # ------------------------------------------------------------ routes
         def do_OPTIONS(self):
             self.send_response(204)
-            self.send_header("Access-Control-Allow-Origin", "*")
+            self._cors()
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
             self.send_header("Access-Control-Allow-Headers", "Content-Type")
             self.send_header("Content-Length", "0")
@@ -224,6 +249,9 @@ def serve(port=8000, host="127.0.0.1", data_dir=DEFAULT_DATA, engine_exe=DEFAULT
     print("CampusPath API on http://%s:%d  (engine pid %s)" % (host, httpd.server_address[1], app.engine.pid()), flush=True)
     if ready:
         ready(httpd)
+    # clean shutdown on SIGTERM (Render / docker stop): stop serving, then close the engine in `finally`
+    if threading.current_thread() is threading.main_thread():
+        signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=httpd.shutdown, daemon=True).start())
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
@@ -235,8 +263,8 @@ def serve(port=8000, host="127.0.0.1", data_dir=DEFAULT_DATA, engine_exe=DEFAULT
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--port", type=int, default=8000)
-    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8000")))
+    ap.add_argument("--host", default=os.environ.get("HOST", "127.0.0.1"))
     ap.add_argument("--data", type=Path, default=DEFAULT_DATA)
     ap.add_argument("--engine", type=Path, default=DEFAULT_EXE)
     a = ap.parse_args()

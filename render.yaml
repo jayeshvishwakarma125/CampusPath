@@ -1,0 +1,15 @@
+# Render Blueprint for the CampusPath API (optional: the same settings can be entered by hand, see README).
+services:
+  - type: web
+    name: campuspath-api
+    runtime: docker
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      # Allowed browser origins for the Vercel frontend, comma-separated; wildcards allowed for preview URLs,
+      # e.g. https://campuspath.vercel.app,https://campuspath-*.vercel.app (set in the Render dashboard)
+      - key: CORS_ALLOW_ORIGINS
+        sync: false

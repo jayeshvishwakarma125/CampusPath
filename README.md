@@ -56,6 +56,97 @@ python scripts/build_landing_scene.py --check                 # landing scene da
 if neither is in the default location). It fails on any browser console error; the 4xx responses that the frozen API
 deliberately returns for error cases (e.g. `UNREACHABLE`) are counted separately because Chrome logs them as network errors.
 
+## Local development on Linux / macOS
+
+Prerequisites: Python 3.11+, `g++` (C++17), CMake 3.20+, Ninja (required: the commands below and `run_campuspath.py`
+use `-G Ninja`), Node.js 22.6+ for the frontend unit tests (`npm test` runs the `.ts` test files directly; 24 is used
+here). The frontend build itself (`npm run build`, Vite 5) works on Node.js 18+.
+
+```bash
+cmake -S engine -B engine/build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build engine/build
+(cd frontend && npm ci && npm run build)          # optional: lets the backend serve the UI at :8000
+python backend/server.py                          # or: python run_campuspath.py (builds the engine if missing)
+(cd frontend && npm run dev)                      # Vite on :5173, proxies /api to :8000
+```
+
+`data/processed/` is committed, so the preprocessing step is only needed after changing the pipeline.
+
+## Deployment (Render + Vercel)
+
+```
+Vercel (static frontend/dist) --HTTPS, CORS--> Render (Docker: backend/server.py --JSON Lines--> campuspath_engine)
+```
+
+The backend and the persistent C++ engine run together in one Docker container on Render; the frontend is a static
+Vite build on Vercel that calls the backend's public URL. Nothing runs as a serverless function.
+
+### Backend on Render
+
+`Dockerfile` (repository root) builds the engine on Debian with the repository's own CMake configuration, runs the
+engine's unit and real-data tests during the build, and ships a slim Python image with the static engine binary,
+`backend/`, `contracts/` and `data/processed/` (see `.dockerignore`). The server binds `0.0.0.0:$PORT`, starts the
+engine once and keeps it running; `tini` forwards SIGTERM so the server stops and closes the engine cleanly.
+
+New **Web Service** → connect the repository → settings (or use the `render.yaml` Blueprint):
+
+| Setting | Value |
+|---|---|
+| Branch | `main` |
+| Language / runtime | Docker |
+| Root directory | (empty: repository root) |
+| Dockerfile path | `./Dockerfile` |
+| Docker build context | `.` |
+| Start command | (empty: the image's `CMD` runs `python backend/server.py`) |
+| Health check path | `/api/health` |
+| Instance type | Free works (≈ 47 MB image); free instances sleep when idle, so the first request after a pause is slow |
+
+Environment variables (Render → Environment):
+
+| Variable | Required | Example | Notes |
+|---|---|---|---|
+| `CORS_ALLOW_ORIGINS` | yes, for production | `https://campuspath.vercel.app,https://campuspath-*.vercel.app` | comma-separated origins, shell-style wildcards for preview URLs; unset or `*` allows any origin |
+| `PORT` | no | set by Render | the image defaults to 8000 |
+| `HOST` | no | `0.0.0.0` | already set in the image |
+
+Check: `https://<render-service>.onrender.com/api/health` returns `{"ok":true,"data":{"status":"ok","nodes":5047,...}}`.
+
+### Frontend on Vercel
+
+`vercel.json` (repository root) builds the existing frontend package: install `npm ci --prefix frontend`, build
+`npm run build --prefix frontend` (TypeScript check + `vite build`), output `frontend/dist`. The build reads
+`contracts/campuspath.d.ts` from the repository root, so the project's Root Directory stays the repository root.
+
+New **Project** → import the repository → Framework preset "Other", Root Directory `./` (the commands come from
+`vercel.json`) → Environment Variables:
+
+| Variable | Environments | Example | Notes |
+|---|---|---|---|
+| `VITE_API_BASE_URL` | Production and Preview | `https://campuspath-api.onrender.com` | backend origin (a trailing `/` or `/api` is normalised away); required on Vercel, the build fails without it; baked in at build time, so redeploy after changing it |
+
+A production build fails if `VITE_API_BASE_URL` points to `localhost` / `127.0.0.1`, is not an `https://` origin, or
+carries a path other than `/api`; on Vercel (which sets `VERCEL=1` during builds) it also fails when the variable is
+missing or empty. A trailing `/` or `/api` is normalised away (`https://x.onrender.com/api` gives requests to
+`https://x.onrender.com/api/...`, never `/api/api/`). A local build without it uses same-origin `/api` (the
+backend-served setup above). The rules live in `frontend/src/api/base.ts` (tested in `base.test.ts`). See
+`frontend/.env.example` and `backend/.env.example`.
+
+### How the frontend reaches the backend
+
+`frontend/src/api/index.ts` prefixes every API call with `VITE_API_BASE_URL` (empty → same origin). Locally the Vite
+dev server proxies `/api` to `http://127.0.0.1:8000` (override with `VITE_DEV_API_PROXY`); in production the browser
+calls the Render URL directly and the backend answers with `Access-Control-Allow-Origin` for origins listed in
+`CORS_ALLOW_ORIGINS`. Static assets (including `landing_scene.json`) are served by Vercel.
+
+### Testing a deployment
+
+1. `GET https://<render-service>.onrender.com/api/health`: `status: ok`, 5,047 nodes, 5,604 edges, 375 locations.
+2. `CP_URL=https://<render-service>.onrender.com node scripts/api_ui_calls.mjs`: the UI's exact API calls (47 checks).
+3. Open the Vercel URL: the landing shows real counts (375 places, 623 footprints, 5,604 path segments); in the
+   browser's network panel `/api/...` requests go to the Render origin with no CORS errors; find a route, block a
+   road, open the Algorithm Lab and Compare.
+4. `docker build -t campuspath-api . && docker run --rm -p 8000:8000 campuspath-api` reproduces the Render
+   container locally.
+
 ## Architecture
 
 ```

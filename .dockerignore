@@ -1,0 +1,11 @@
+# Build context for the API image: only what the engine build and the server need.
+*
+!backend/
+!contracts/
+!engine/
+!data/processed/
+!Dockerfile
+# never send local (Windows) build output or caches
+engine/build/
+**/__pycache__/
+**/*.pyc

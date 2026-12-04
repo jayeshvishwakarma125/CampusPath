@@ -29,6 +29,7 @@ reference/
 Thumbs.db
 .env
 .env.*
+!.env.example
 *.log
 
 # Local final-review screenshots (never committed)
