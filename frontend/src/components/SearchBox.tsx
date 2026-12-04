@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { api, describeError, type SearchResult } from "../api";
 import { useDebounced } from "../util";
-import { CATEGORY_COLORS, CATEGORY_LABELS } from "../map/world";
+import { CATEGORY_LABELS } from "../map/world";
+import { CategoryGlyph, Icon } from "../design/icons";
 
 interface Props {
   placeholder: string;
@@ -10,6 +11,10 @@ interface Props {
   onSelect(r: SearchResult): void;
   onClear?(): void;
   autoFocus?: boolean;
+  variant?: "omnibox" | "field";
+  inputRef?: React.MutableRefObject<HTMLInputElement | null>;
+  /** Shortcut hint shown inside the omnibox (e.g. "/"). */
+  hint?: string;
 }
 
 function Highlight({ text, q }: { text: string; q: string }) {
@@ -30,7 +35,7 @@ function Highlight({ text, q }: { text: string; q: string }) {
 }
 
 /** Debounced /api/search combobox with keyboard navigation. Results come from the engine's trie/hash search. */
-export default function SearchBox({ placeholder, label, value, onSelect, onClear, autoFocus }: Props) {
+export default function SearchBox({ placeholder, label, value, onSelect, onClear, autoFocus, variant = "field", inputRef, hint }: Props) {
   const [q, setQ] = useState(value ?? "");
   const [open, setOpen] = useState(false);
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -41,10 +46,24 @@ export default function SearchBox({ placeholder, label, value, onSelect, onClear
   const listId = useId();
   const wrap = useRef<HTMLDivElement>(null);
   const editing = useRef(false);
+  const valueRef = useRef(value);
 
+  // R2 (A1): the field always shows the endpoint that is actually set. An external change (map pick, swap,
+  // "Start here", clear) replaces typed text even mid-edit; before, typed-but-unchosen text stayed on screen
+  // while the real endpoint was a map point, so the ticket and the Lab disagreed.
   useEffect(() => {
-    if (!editing.current) setQ(value ?? "");
+    if (value === valueRef.current) return;
+    valueRef.current = value;
+    editing.current = false;
+    setQ(value ?? "");
+    setOpen(false);
   }, [value]);
+  /** Leaving a controlled field without choosing a result restores the real endpoint's label. */
+  const revert = () => {
+    if (valueRef.current === undefined || !editing.current) return;
+    editing.current = false;
+    setQ(valueRef.current ?? "");
+  };
 
   useEffect(() => {
     const query = dq.trim();
@@ -71,7 +90,10 @@ export default function SearchBox({ placeholder, label, value, onSelect, onClear
 
   useEffect(() => {
     const f = (e: PointerEvent) => {
-      if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false);
+      if (wrap.current && !wrap.current.contains(e.target as Node)) {
+        setOpen(false);
+        revert();
+      }
     };
     document.addEventListener("pointerdown", f);
     return () => document.removeEventListener("pointerdown", f);
@@ -100,16 +122,19 @@ export default function SearchBox({ placeholder, label, value, onSelect, onClear
       }
     } else if (e.key === "Escape") {
       setOpen(false);
+      revert();
     }
   };
 
   const showList = open && editing.current && q.trim().length > 0;
   return (
-    <div className="search" ref={wrap}>
+    <div className={"search search-" + variant} ref={wrap}>
+      {variant === "omnibox" && <Icon name="search" size={18} className="search-icon" />}
       <label className="sr-only" htmlFor={listId + "-in"}>{label}</label>
       <input
         id={listId + "-in"}
-        className="input"
+        className={variant === "omnibox" ? "omni-input" : "input"}
+        ref={(el) => { if (inputRef) inputRef.current = el; }}
         type="search"
         role="combobox"
         aria-expanded={showList}
@@ -128,8 +153,16 @@ export default function SearchBox({ placeholder, label, value, onSelect, onClear
           if (!e.target.value && onClear) onClear();
         }}
         onFocus={() => setOpen(true)}
+        onBlur={(e) => {
+          // keyboard focus moving elsewhere (Tab): same as clicking outside
+          if (e.relatedTarget && wrap.current && !wrap.current.contains(e.relatedTarget as Node)) {
+            setOpen(false);
+            revert();
+          }
+        }}
         onKeyDown={onKey}
       />
+      {hint && !q && <kbd className="omni-hint" aria-hidden="true">{hint}</kbd>}
       {showList && (
         <ul className="search-list" id={listId} role="listbox">
           {state === "loading" && results.length === 0 && <li className="search-msg">Searching…</li>}
@@ -150,7 +183,7 @@ export default function SearchBox({ placeholder, label, value, onSelect, onClear
               }}
               onPointerEnter={() => setActive(i)}
             >
-              <span className="dot" style={{ background: CATEGORY_COLORS[r.category] }} aria-hidden="true" />
+              <CategoryGlyph category={r.category} size={15} />
               <span className="search-name"><Highlight text={r.name} q={q} /></span>
               <span className="search-cat">{CATEGORY_LABELS[r.category] ?? r.category}</span>
             </li>

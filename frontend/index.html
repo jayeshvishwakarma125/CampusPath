@@ -4,6 +4,23 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#171A24" />
+    <meta name="color-scheme" content="dark light" />
+    <script>
+      // Theme + motion before first paint (no flash): stored > OS > dark; motion: ?motion= > stored > OS.
+      (function () {
+        var d = document.documentElement, t = null, m = null;
+        try { t = localStorage.getItem("campuspath.theme"); m = localStorage.getItem("campuspath.motion"); } catch (e) {}
+        if (t !== "dark" && t !== "light") t = window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+        d.setAttribute("data-theme", t);
+        d.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "light" ? "#F4F1EA" : "#171A24");
+        var u = null;
+        try { u = new URLSearchParams(location.search).get("motion"); } catch (e) {}
+        var r = u === "reduced" || (u !== "full" && (m === "reduced" || (m !== "full" && window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)));
+        d.setAttribute("data-motion", r ? "reduced" : "full");
+      })();
+    </script>
     <meta name="description" content="CampusPath: explore IIT Kanpur and find walking routes computed by a C++ engine." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>CampusPath</title>

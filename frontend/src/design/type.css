@@ -1,0 +1,21 @@
+@import "@fontsource/instrument-serif/400.css";
+@import "@fontsource/instrument-serif/400-italic.css";
+@import "@fontsource-variable/inter-tight/index.css";
+@import "@fontsource-variable/jetbrains-mono/index.css";
+
+/* Type scale for "The Line". Classes are opt-in. */
+.t-hero {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(64px, 11vw, 190px);
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+}
+.t-hero em, .t-display em { font-style: italic; }
+.t-display { font-family: var(--font-display); font-weight: 400; font-size: clamp(36px, 5vw, 72px); line-height: 1; letter-spacing: -0.01em; }
+.t-title { font-family: var(--font-display); font-weight: 400; font-size: 28px; line-height: 1.1; }
+.t-ui { font-family: var(--font-ui); font-size: 15px; line-height: 1.45; }
+.t-ui-sm { font-family: var(--font-ui); font-size: 13px; line-height: 1.4; }
+.t-ui-lg { font-family: var(--font-ui); font-size: 16px; line-height: 1.45; }
+.t-label { font-family: var(--font-ui); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 600; }
+.t-num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
