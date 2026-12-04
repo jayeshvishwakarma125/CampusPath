@@ -62,8 +62,8 @@
 .ln-cmp th:first-child { text-align: left; font-weight: 500; color: var(--paper-dim); }
 .ln-cmp thead th { color: var(--paper); font-weight: 600; }
 .ln-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
-.ln-dot-d { background: var(--paper); }
-.ln-dot-a { background: #8fa2ff; }
+.ln-dot-d { width: 18px; border-radius: 4px; background: linear-gradient(90deg, #3a6cce, #9369d4, #cf6bbc, #fb7887, #fe9e7d, #ffc167); }
+.ln-dot-a { background: var(--paper); }
 .ln-card .ln-btn { margin-top: var(--s-3); }
 .ln-close { align-items: flex-start; }
 .ln-credits { margin-top: var(--s-4); color: var(--paper-dim); }
@@ -92,6 +92,8 @@
 }
 .ln-label small { font: 600 10px var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--paper-mid); font-style: normal; }
 .ln-hover { color: var(--lime); }
+.ln-label[data-active="1"] { font-size: 21px; }
+.ln-label[data-active="1"] small { color: var(--lime); }
 .ln-ring {
   position: fixed; left: 0; top: 0; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%;
   border: 1.5px solid var(--paper-mid); pointer-events: none; z-index: 4; transform: translate(-100px, -100px);

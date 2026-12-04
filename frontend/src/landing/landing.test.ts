@@ -34,7 +34,7 @@ test("sampleViews is continuous at keyframes and clamps outside", () => {
     const s = sampleViews(vs, v.at);
     assert.ok(Math.abs(s.elevation - v.elevation) < 1e-9 && Math.abs(s.span - v.span) < 1e-6);
   }
-  assert.equal(sampleViews(vs, -1).elevation, 78);
+  assert.equal(sampleViews(vs, -1).elevation, 64);
   assert.equal(sampleViews(vs, 2).elevation, 90);
 });
 

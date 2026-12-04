@@ -9,7 +9,7 @@ const MAJOR = new Set(["trunk", "trunk_link", "secondary", "tertiary"]);
 const FOOT = new Set(["footway", "path", "cycleway", "steps", "corridor"]);
 export const roadClass = (t: string): RoadClass => (MAJOR.has(t) ? "major" : FOOT.has(t) ? "foot" : "minor");
 
-const GREEN = (t: string) => t === "park" || t === "wood" || t.startsWith("pitch") || t === "sports" || t === "track";
+export const GREEN = (t: string) => t === "park" || t === "wood" || t.startsWith("pitch") || t === "sports" || t === "track";
 
 /** Uniform grid over world coordinates holding integer ids. */
 class Grid {

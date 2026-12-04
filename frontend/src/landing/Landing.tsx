@@ -13,7 +13,7 @@ import { usePrefersReducedMotion } from "../design/motion";
 import { fmtDistance, fmtInt, fmtMinutes } from "../util";
 import { resolveStops, samePreviewComponent } from "../tour/stops";
 import { CampusScene, webglAvailable } from "./scene";
-import { chapterViews, fitSpan, mixView, sampleViews, type View } from "./views";
+import { chapterViews, cinematicTrack, easeCine, fitSpan, headingAzimuth, lerpAngle, mixView, sampleViews, type View } from "./views";
 import { easeTravel } from "../design/easing";
 import { alignmentError, chooseHandoff, mapCameraFor, type HandoffMode, type MapCamera } from "../transitions/handoff";
 import Tour from "../tour/Tour";
@@ -88,7 +88,7 @@ export default function Landing(p: LandingProps) {
   const hoverRef = useRef<HTMLDivElement>(null);
   const liveRef = useRef<HTMLDivElement>(null);
   const store = useRef({
-    p: 0, skip: false, hoverCat: -1, pointer: null as null | { x: number; y: number; touch: boolean }, anchors: [0, 0.2, 0.4, 0.6, 0.8, 1],
+    p: 0, ps: 0, az: null as number | null, activeStop: -1, skip: false, hoverCat: -1, pointer: null as null | { x: number; y: number; touch: boolean }, anchors: [0, 0.2, 0.4, 0.6, 0.8, 1],
     override: null as Override | null, lastView: null as View | null, tourView: null as View | null, tourActive: false, views: [] as View[],
   });
   const [leaving, setLeaving] = useState<HandoffMode | "reduced" | null>(null);
@@ -209,6 +209,8 @@ export default function Landing(p: LandingProps) {
     let dpr = Math.min(window.devicePixelRatio || 1, mobile ? 1 : 1.5);
     let picking = true;
     let views: View[] = [];
+    let base: View[] = [];
+    let aspect = 1;
     const resize = () => {
       const c = canvasRef.current!;
       scene.resize(c.clientWidth, c.clientHeight, dpr);
@@ -218,17 +220,22 @@ export default function Landing(p: LandingProps) {
         const xs = r.geometry.map((q) => q[0]), zs = r.geometry.map((q) => q[1]);
         routeBox = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
       }
-      views = store.current.views = chapterViews({
-        bounds: world.bounds,
-        origin: scene.revealOrigin,
-        stop: stopsRef.current?.accepted[0]?.anchor ?? null,
-        routeBox,
-        aspect: c.clientWidth / Math.max(1, c.clientHeight),
-      });
+      // the Lab chapter frames every node the Dijkstra trace touched
+      const md = modelsRef.current?.d;
+      let traceBox: [number, number, number, number] | null = null;
+      if (md && md.nodeCount) {
+        let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+        for (let i = 0; i < md.nodeCount; i++) { x0 = Math.min(x0, md.nodeX[i]); x1 = Math.max(x1, md.nodeX[i]); z0 = Math.min(z0, md.nodeZ[i]); z1 = Math.max(z1, md.nodeZ[i]); }
+        traceBox = [x0, z0, x1, z1];
+      }
+      aspect = c.clientWidth / Math.max(1, c.clientHeight);
+      base = chapterViews({ bounds: world.bounds, origin: scene.revealOrigin, stop: stopsRef.current?.accepted[0]?.anchor ?? null, routeBox, traceBox, aspect });
+      views = store.current.views = cinematicTrack(base, store.current.anchors, (stopsRef.current?.accepted ?? []).map((x) => x.anchor), aspect, scene.routePointAt(0));
     };
     resize();
     window.addEventListener("resize", resize);
     let revealStart = performance.now();
+    const introStart = performance.now();
     if (arrivalRef.current) {
       // Home: rise from the top-down view the workspace handed off from
       revealStart = -1e9;
@@ -263,10 +270,37 @@ export default function Landing(p: LandingProps) {
       }
       scene.setRevealTime((now - revealStart) / 1000);
       const a = s.anchors;
-      views.forEach((v, i) => (v.at = a[i] ?? v.at));
-      if (reducedRef.current) s.skip = true;
-      let v = s.tourView ?? (reducedRef.current ? nearestView(views, s.p) : sampleViews(views, s.p, easeSettle));
+      const calm = reducedRef.current;
+      views = s.views = cinematicTrack(base, a, (stopsRef.current?.accepted ?? []).map((x) => x.anchor), aspect, scene.routePointAt(0));
+      if (calm) s.skip = true;
+      // scroll is followed through a critically damped lag (τ 280 ms): wheel steps and chapter jumps glide
+      s.ps = calm ? s.p : s.ps + (s.p - s.ps) * (1 - Math.exp(-Math.min(100, dt) / 280));
+      const P = s.ps;
+      const k = (lo: number, hi: number) => Math.max(0, Math.min(1, (P - lo) / Math.max(1e-6, hi - lo)));
+      const sstep = (e0: number, e1: number, x: number) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+      let v = s.tourView ?? (calm ? nearestView(views, s.p) : sampleViews(views, P, easeCine));
+      // Open: an establishing push-in and turn while the campus rises (full tier only; scrolling continues it)
+      if (!calm && !s.tourView && P < a[1]) {
+        const it = easeSettle(Math.min(1, (now - introStart) / (REVEAL_TOTAL * 1000)));
+        v = { ...v, span: v.span * (1 + 0.32 * (1 - it)), azimuth: v.azimuth + 16 * (1 - it), elevation: v.elevation + 8 * (1 - it) };
+      }
+      // The Line: the camera rides behind the drawing head of the real route, turned towards the direction of travel
+      const L0 = a[3] - 0.15 * (a[3] - a[2]), L1 = a[3] + 0.45 * (a[4] - a[3]);
+      const fl = k(L0, L1);
+      const draw = sstep(0.02, 0.85, fl);
+      if (!calm && !s.tourView && fl > 0 && fl < 1 && scene.routeLength > 0) {
+        const d = draw * scene.routeLength;
+        const head = scene.routePointAt(d)!, back = scene.routePointAt(d - 60)!, ahead = scene.routePointAt(d + 60)!;
+        const want = headingAzimuth(ahead[0] - back[0], ahead[1] - back[1]);
+        // keep the campus recognisable: at most ±55° from the chapter's own azimuth, heading smoothed (τ 450 ms)
+        const rel = ((want - base[3].azimuth) % 360 + 540) % 360 - 180;
+        const target = base[3].azimuth + Math.max(-40, Math.min(40, rel));
+        s.az = s.az === null ? target : lerpAngle(s.az, target, 1 - Math.exp(-Math.min(100, dt) / 450));
+        const follow: View = { elevation: 38, azimuth: s.az, span: fitSpan(470, 470, aspect), target: head, at: 0 };
+        v = mixView(v, follow, sstep(0, 0.3, fl) * (1 - sstep(0.75, 1, fl)));
+      } else s.az = null;
       let finished: (() => void) | undefined;
+      const o0 = !!s.override; // any camera override this frame (descent, arrival, tour) is flown unshifted
       if (s.override) {
         const o = s.override;
         const t = Math.max(0, Math.min(1, (now - o.t0) / o.dur));
@@ -279,20 +313,24 @@ export default function Landing(p: LandingProps) {
           s.override = null;
         }
       }
+      // desktop: chapter cards sit on the left, so compositions are framed to the right of them (screen offset)
+      if (aspect > 1.2 && !s.override && !finished && !o0) {
+        const off = 0.15 * v.span * aspect, ar = (v.azimuth * Math.PI) / 180;
+        v = { ...v, target: [v.target[0] - Math.cos(ar) * off, v.target[1] + Math.sin(ar) * off] };
+      }
       s.lastView = v;
       scene.setView(v);
-      // chapter 3: the route stroke draws linearly as the chapter arrives
-      const k = (lo: number, hi: number) => Math.max(0, Math.min(1, (s.p - lo) / Math.max(1e-6, hi - lo)));
-      scene.setRouteDraw(s.tourActive ? 1 : k(a[2] + (a[3] - a[2]) * 0.35, a[3]));
+      if (canvasRef.current) canvasRef.current.dataset.view = `${v.elevation.toFixed(1)},${v.azimuth.toFixed(1)},${v.span.toFixed(0)},${v.target[0].toFixed(0)},${v.target[1].toFixed(0)}`;
+      // chapter 3: the lime route draws along its real geometry, in step with the camera
+      scene.setRouteDraw(s.tourActive ? 1 : draw);
       // chapter 4: both traces advance by the same event count (A* finishes earlier when it needs fewer events)
-      const f4 = k(a[3] + (a[4] - a[3]) * 0.3, a[4]);
+      const f4 = sstep(0, 1, k(a[4] - 0.42 * (a[4] - a[3]), a[4] + 0.5 * (a[5] - a[4])));
       const m = modelsRef.current;
       if (m) {
         const n = Math.round(f4 * Math.max(m.d.length, m.a.length));
-        scene.setTracePos([Math.min(n, m.d.length), Math.min(n, m.a.length)]);
-        scene.setRoadDim(1 - 0.55 * f4);
+        const cd = m.d.countsAt(Math.min(n, m.d.length)), ca = m.a.countsAt(Math.min(n, m.a.length));
+        scene.setTracePos([Math.min(n, m.d.length), Math.min(n, m.a.length)], [cd.done, ca.done]);
         if (liveRef.current && f4 > 0) {
-          const cd = m.d.countsAt(Math.min(n, m.d.length)), ca = m.a.countsAt(Math.min(n, m.a.length));
           liveRef.current.textContent = `event ${fmtInt(n)} · Dijkstra settled ${fmtInt(cd.done)} · A* settled ${fmtInt(ca.done)}`;
         }
       }
@@ -313,7 +351,13 @@ export default function Landing(p: LandingProps) {
           }
         }
       }
-      scene.setHoverBuilding(hover);
+      // Discover: the stop the camera is visiting is highlighted (building) and its label emphasised
+      const acc = stopsRef.current?.accepted ?? [];
+      let active = -1;
+      if (!s.tourActive && acc.length && P >= a[2] - 0.04 && P < a[3] - 0.08) active = Math.min(acc.length - 1, Math.max(0, Math.round(((P - a[2]) / Math.max(1e-6, (a[3] - a[2]) * 0.6)) * (acc.length - 1))));
+      s.activeStop = active;
+      const stopB = active >= 0 ? world.buildingByLocation.get(acc[active].id) ?? -1 : -1;
+      scene.setHoverBuilding(hover >= 0 ? hover : stopB);
       const hl = hoverRef.current;
       if (hl) {
         if (hover >= 0) {
@@ -333,7 +377,10 @@ export default function Landing(p: LandingProps) {
         const el = labelEls.current[i];
         if (!el) return;
         const q = l.chapters.includes(ch) ? scene.project(l.x, l.y, l.z) : null;
-        el.style.opacity = q ? "1" : "0";
+        const isStop = l.key.startsWith("s");
+        const on = isStop && active >= 0 && acc[active] && l.key === "s" + acc[active].id;
+        el.dataset.active = on ? "1" : "0";
+        el.style.opacity = q ? (isStop && active >= 0 && !on ? "0.45" : "1") : "0";
         if (q) el.style.transform = `translate(${q.x}px, ${q.y}px)`;
       });
       scene.render();
@@ -390,7 +437,9 @@ export default function Landing(p: LandingProps) {
   useEffect(() => {
     const sc = sceneRef.current;
     if (!sc) return;
-    sc.setTraces(models ? [{ model: models.d, color: "#f3f0e8" }, { model: models.a, color: "#8fa2ff" }] : []);
+    // Dijkstra in the Lab's ramp (settle order), A* in paper, narrower, on top: the same visual language as the Lab
+    sc.setTraces(models ? [{ model: models.d, color: "ramp" }, { model: models.a, color: "#F3F0E8", widthScale: 0.55 }] : []);
+    window.dispatchEvent(new Event("resize")); // the Lab chapter frames the trace
   }, [models, sceneFile, p.world]);
 
   // pointer: ring cursor for mice, tap for touch; any click/scroll/key skips the reveal
@@ -635,7 +684,7 @@ export default function Landing(p: LandingProps) {
                   </tbody>
                 </table>
                 {mode === "3d" && <p className="t-num ln-live" ref={liveRef} aria-hidden="true" />}
-                <p className="ln-fine">Same start and destination as above; both play their real engine events, one event per step.</p>
+                <p className="ln-fine">Same start and destination as above; both replay their real engine events along the roads they examine. Dijkstra is coloured by settle order (first → latest), A* in paper on top.</p>
               </>
             ) : traceErr ? <p className="ln-alert">{traceErr}</p> : <p className="muted">Loading traces…</p>}
             <button className="ln-btn ln-btn-outline" disabled={enterDisabled} onClick={() => enter("lab")}>Open the Algorithm Lab</button>
