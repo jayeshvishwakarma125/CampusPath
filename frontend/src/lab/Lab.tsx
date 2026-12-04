@@ -171,6 +171,9 @@ function CompareView({ world, main, runs, positions, route, pins, linked, show, 
   }, [positions, buildingStyle]);
   const name = ["Dijkstra", "A*"];
   return (
+    // polish: a full-bleed backdrop in the map's ground colour, so no strip of the main map (pins, labels) shows
+    // between or beside the two panes
+    <div className="lab-compare-wrap">
     <div className={"lab-compare" + (show.length === 1 ? " single" : "")} aria-label="Dijkstra and A* replayed on the campus map">
       {show.map((i) => (
         <div className="lab-compare-pane" key={i}>
@@ -180,6 +183,7 @@ function CompareView({ world, main, runs, positions, route, pins, linked, show, 
           </div>
         </div>
       ))}
+    </div>
     </div>
   );
 }

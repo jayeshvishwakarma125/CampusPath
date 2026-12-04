@@ -330,9 +330,19 @@ export class MapView {
     return fitCamera(b, { width: this.w, height: this.h }, this.occ(), { pad: padPx, minScale: this.minScale, maxScale: Math.min(maxScale, MAX_SCALE) }).camera;
   }
 
+  get scale() { return this.cam.scale; }
+
   fitBounds(b: [number, number, number, number], animate = true, pad = 0.08, maxScale = 4, dur = 480) {
     this.lastFit = b;
     this.flyTo(this.cameraFor(b, pad, maxScale), animate, dur, easeTravel);
+  }
+
+  /** True when the bounds project fully inside the canvas (with `pad` px) and clear of every UI occluder. */
+  boundsClear(b: [number, number, number, number], pad = 24): boolean {
+    const p0 = this.toScreen(b[0], b[1]), p1 = this.toScreen(b[2], b[3]);
+    const r = { x0: Math.min(p0.x, p1.x), y0: Math.min(p0.y, p1.y), x1: Math.max(p0.x, p1.x), y1: Math.max(p0.y, p1.y) };
+    if (r.x0 < pad || r.y0 < pad || r.x1 > this.w - pad || r.y1 > this.h - pad) return false;
+    return !this.occ().some((o) => r.x0 < o.x1 + pad && r.x1 > o.x0 - pad && r.y0 < o.y1 + pad && r.y1 > o.y0 - pad);
   }
 
   /** Fit the campus core (building rings + location anchors) around the UI, 24 px padding, 480 ms. */
@@ -1037,6 +1047,19 @@ export class MapView {
     this.markers = [];
     const filter = this.visibleCategories;
     const markerBoxes: { x0: number; y0: number; x1: number; y1: number }[] = [];
+    // polish: with a route on screen, places along it (≤ 56 px) keep full markers and labels; the rest stay as quieter
+    // markers (40%, still clickable) and give way in label placement, so the route corridor is not buried
+    const rpts = !this.labMode && this.route && this.route.geometry.length > 1 ? this.route.geometry.map((g) => this.toScreen(g[0], g[1])) : null;
+    const nearRoute = (x: number, y: number) => {
+      if (!rpts) return true;
+      for (let i = 1; i < rpts.length; i++) {
+        const a = rpts[i - 1], b = rpts[i], dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy;
+        const t = L2 > 0 ? Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / L2)) : 0;
+        if (Math.hypot(a.x + dx * t - x, a.y + dy * t - y) <= 56) return true;
+      }
+      return false;
+    };
+    const quiet = new Set<string>();
     // markers (hidden in the Algorithm Lab; place and road labels stay)
     if (!this.labMode) {
       const r = cfg.marker ? cfg.marker * 0.42 : 6;
@@ -1046,9 +1069,11 @@ export class MapView {
         if (p.x < -20 || p.y < -20 || p.x > this.w + 20 || p.y > this.h + 20) continue;
         const selected = l.id === this.selectedId;
         const dim = filter && !filter.has(l.category) && !selected;
-        const rr = selected ? r + 2 : l.id === this.hoverLoc ? r + 1 : r;
+        const off = !selected && l.id !== this.hoverLoc && !nearRoute(p.x, p.y);
+        if (off) quiet.add(l.id);
+        const rr = selected ? r + 2 : l.id === this.hoverLoc ? r + 1 : off ? r - 1 : r;
         const key = (l.category in CATEGORY_HEX ? l.category : "uncategorised") as CategoryKey;
-        ctx.globalAlpha = dim ? 0.15 : 1;
+        ctx.globalAlpha = dim ? 0.15 : off ? 0.4 : 1;
         drawGlyph(ctx, CATEGORY_SHAPE[key], p.x, p.y, rr + 1.8, C.midnight, true);
         drawGlyph(ctx, CATEGORY_SHAPE[key], p.x, p.y, rr, C.cats[key] ?? CATEGORY_HEX[key], false);
         if (selected) {
@@ -1061,7 +1086,7 @@ export class MapView {
         ctx.globalAlpha = 1;
         if (!dim) {
           this.markers.push({ x: p.x, y: p.y, id: l.id, r: Math.max(rr, 8) });
-          markerBoxes.push({ x0: p.x - rr, y0: p.y - rr, x1: p.x + rr, y1: p.y + rr });
+          if (!off) markerBoxes.push({ x0: p.x - rr, y0: p.y - rr, x1: p.x + rr, y1: p.y + rr });
         }
       }
     }
@@ -1076,6 +1101,7 @@ export class MapView {
     for (const l of this.locations) {
       if (filter && !filter.has(l.category) && l.id !== this.selectedId) continue;
       if (band === "B" && l.kind === "blk" && l.id !== this.selectedId) continue;
+      if (quiet.has(l.id)) continue;
       const p = this.toScreen(l.anchor[0], l.anchor[1]);
       if (p.x < -200 || p.y < -50 || p.x > this.w + 200 || p.y > this.h + 50) continue;
       const bi = this.world.buildingByLocation.get(l.id);
@@ -1096,6 +1122,7 @@ export class MapView {
         if (this.locations.some((l) => l.name === b.name && Math.hypot(l.anchor[0] - b.centroid[0], l.anchor[1] - b.centroid[1]) < 150)) return;
         const p = this.toScreen(b.centroid[0], b.centroid[1]);
         if (p.x < -200 || p.y < -50 || p.x > this.w + 200 || p.y > this.h + 50) return;
+        if (!nearRoute(p.x, p.y)) return; // with a route shown, only buildings along it are named
         const w = this.measureFont(font, b.name);
         cands.push({ id: "b" + i, text: b.name, x0: p.x - w / 2, y0: p.y - h / 2, x1: p.x + w / 2, y1: p.y + h / 2, priority: labelPriority(null, b.area), tx: p.x, ty: p.y, align: "center" });
       });
@@ -1120,7 +1147,7 @@ export class MapView {
       }
     }
     const cur = this.currentLabelBox();
-    const kept = placeLabels(cands, { max: cfg.maxLabels, sep: cfg.sep, width: this.w, height: this.h, blocked: [...this.occ(), ...markerBoxes, ...(cur ? [cur] : [])] });
+    const kept = placeLabels(cands, { max: rpts ? Math.min(cfg.maxLabels, 60) : cfg.maxLabels, sep: rpts ? Math.max(cfg.sep, 8) : cfg.sep, width: this.w, height: this.h, blocked: [...this.occ(), ...markerBoxes, ...(cur ? [cur] : [])] });
     ctx.font = font;
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";

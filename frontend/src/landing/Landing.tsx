@@ -156,6 +156,8 @@ export default function Landing(p: LandingProps) {
     return out.slice(0, 23); // ≤ 24 projected labels including the hover label
   }, [stops, route.res, pair]);
   const labelEls = useRef<(HTMLDivElement | null)[]>([]);
+  /** Cached label box sizes (label index | active) for the placement pass. */
+  const labelSize = useRef(new Map<string, { w: number; h: number }>()).current;
 
   // CTAs become live 0.6 s into the reveal (immediately in poster mode)
   useEffect(() => {
@@ -296,17 +298,22 @@ export default function Landing(p: LandingProps) {
         const rel = ((want - base[3].azimuth) % 360 + 540) % 360 - 180;
         const target = base[3].azimuth + Math.max(-40, Math.min(40, rel));
         s.az = s.az === null ? target : lerpAngle(s.az, target, 1 - Math.exp(-Math.min(100, dt) / 450));
-        const follow: View = { elevation: 38, azimuth: s.az, span: fitSpan(470, 470, aspect), target: head, at: 0 };
+        // phones: a wider span keeps the drawn route behind the head (and its start) in the open area above the card
+        const follow: View = { elevation: 38, azimuth: s.az, span: fitSpan(470, 470, aspect) * (aspect < 0.8 ? 1.3 : 1), target: head, at: 0 };
         v = mixView(v, follow, sstep(0, 0.3, fl) * (1 - sstep(0.75, 1, fl)));
       } else s.az = null;
       let finished: (() => void) | undefined;
+      let routeOpacity = 1;
       const o0 = !!s.override; // any camera override this frame (descent, arrival, tour) is flown unshifted
       if (s.override) {
         const o = s.override;
         const t = Math.max(0, Math.min(1, (now - o.t0) / o.dur));
         const ft = Math.max(0, Math.min(1, (now - o.t0 - o.flatDelay) / Math.max(1, o.flatDur)));
         v = mixView(o.from, o.to, easeTravel(t));
-        scene.setFlatten(o.flatFrom + (o.flatTo - o.flatFrom) * easeSettle(ft));
+        const fv = o.flatFrom + (o.flatTo - o.flatFrom) * easeSettle(ft);
+        scene.setFlatten(fv);
+        // descent into the 2D map: the lime route flattens away with the buildings instead of vanishing at the cut
+        routeOpacity = o.flatTo < o.flatFrom ? fv : 1;
         if (t >= 1 && ft >= 1) {
           v = o.to;
           finished = o.done;
@@ -317,6 +324,18 @@ export default function Landing(p: LandingProps) {
       if (aspect > 1.2 && !s.override && !finished && !o0) {
         const off = 0.15 * v.span * aspect, ar = (v.azimuth * Math.PI) / 180;
         v = { ...v, target: [v.target[0] - Math.cos(ar) * off, v.target[1] + Math.sin(ar) * off] };
+      }
+      // phones (polish): the chapter cards cover the lower part of the screen in Discover, the Lab and Close, so the
+      // subject is lifted into the open area above them (25% of the screen height, eased in and out by chapter).
+      // Open and The Line keep their compositions; desktop is untouched.
+      if (aspect < 0.8 && !s.override && !finished && !o0 && !s.tourView) {
+        const bump = (lo: number, hi: number, r: number) => sstep(lo - r, lo, P) * (1 - sstep(hi, hi + r, P));
+        const w = Math.max(bump(a[2] - 0.06, a[2] + 0.6 * (a[3] - a[2]) + 0.03, 0.04), bump(a[4] - 0.3 * (a[4] - a[3]), 1.01, 0.05));
+        if (w > 0) {
+          const el = (Math.max(10, v.elevation) * Math.PI) / 180, ar = (v.azimuth * Math.PI) / 180;
+          const off = (0.25 * w * v.span) / Math.sin(el);
+          v = { ...v, target: [v.target[0] + Math.sin(ar) * off, v.target[1] + Math.cos(ar) * off] };
+        }
       }
       // camera inertia (R4): the flown view follows the track through an exponential filter (τ 220 ms) in target,
       // log-span and angles. On long hops (e.g. a chapter jump from Discover to The Line) the span opens with the
@@ -343,6 +362,9 @@ export default function Landing(p: LandingProps) {
       scene.setRouteDraw(s.tourActive ? 1 : draw);
       // chapter 4: both traces advance by the same event count (A* finishes earlier when it needs fewer events)
       const f4 = sstep(0, 1, k(a[4] - 0.42 * (a[4] - a[3]), a[4] + 0.5 * (a[5] - a[4])));
+      // Close: the finished exploration fades out (it belongs to the Lab chapter), leaving campus + lime route
+      scene.setTraceOpacity(s.tourActive ? 1 : 1 - sstep(a[4] + 0.55 * (a[5] - a[4]), a[4] + 0.9 * (a[5] - a[4]), P));
+      scene.setRouteOpacity(routeOpacity);
       const m = modelsRef.current;
       if (m) {
         const n = Math.round(f4 * Math.max(m.d.length, m.a.length));
@@ -389,18 +411,42 @@ export default function Landing(p: LandingProps) {
           hl.style.opacity = q ? "1" : "0";
         } else hl.style.opacity = "0";
       }
-      // projected labels (≤ 24)
+      // projected labels (≤ 24). Polish: kept fully inside the canvas (clamped horizontally, hidden when the
+      // anchor is off-screen), placed active stop first, and skipped where they would cover a chapter card or an
+      // already placed label. Sizes are cached per label and state, so this does not force a layout per label.
       const ch = s.tourActive ? 2 : currentChapter(s.p, a);
-      labelsRef.current.forEach((l, i) => {
-        const el = labelEls.current[i];
-        if (!el) return;
+      const W = scene.size.width, H = scene.size.height;
+      const cards = [...document.querySelectorAll<HTMLElement>(".ln-card")].map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0 && r.bottom > 0 && r.top < H);
+      const placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
+      const hit = (b: { x0: number; y0: number; x1: number; y1: number }, r: { left: number; top: number; right: number; bottom: number }) => b.x0 < r.right && b.x1 > r.left && b.y0 < r.bottom && b.y1 > r.top;
+      const lbls = labelsRef.current;
+      const order = lbls.map((_, i) => i).sort((x, y) => {
+        const ax = active >= 0 && acc[active] && lbls[x].key === "s" + acc[active].id ? 0 : 1;
+        const ay = active >= 0 && acc[active] && lbls[y].key === "s" + acc[active].id ? 0 : 1;
+        return ax - ay || x - y;
+      });
+      for (const i of order) {
+        const l = lbls[i], el = labelEls.current[i];
+        if (!el) continue;
         const q = l.chapters.includes(ch) ? scene.project(l.x, l.y, l.z) : null;
         const isStop = l.key.startsWith("s");
-        const on = isStop && active >= 0 && acc[active] && l.key === "s" + acc[active].id;
+        const on = !!(isStop && active >= 0 && acc[active] && l.key === "s" + acc[active].id);
         el.dataset.active = on ? "1" : "0";
-        el.style.opacity = q ? (isStop && active >= 0 && !on ? "0.45" : "1") : "0";
-        if (q) el.style.transform = `translate(${q.x}px, ${q.y}px)`;
-      });
+        let show = !!q && q.x >= 0 && q.x <= W && q.y >= 0 && q.y <= H;
+        let cx = q?.x ?? 0;
+        if (show && q) {
+          const key = `${i}|${on ? 1 : 0}`;
+          let sz = labelSize.get(key);
+          if (!sz) { sz = { w: el.offsetWidth, h: el.offsetHeight }; labelSize.set(key, sz); }
+          cx = Math.max(sz.w / 2 + 8, Math.min(W - sz.w / 2 - 8, q.x));
+          const box = { x0: cx - sz.w / 2, x1: cx + sz.w / 2, y0: q.y - 1.1 * sz.h, y1: q.y };
+          if (box.y0 < 4) show = on;
+          if (!on && (cards.some((r) => hit(box, r)) || placed.some((p2) => hit(box, { left: p2.x0, top: p2.y0, right: p2.x1, bottom: p2.y1 })))) show = false;
+          if (show) placed.push(box);
+        }
+        el.style.opacity = show ? (isStop && active >= 0 && !on ? "0.45" : "1") : "0";
+        if (show && q) el.style.transform = `translate(${cx}px, ${q.y}px)`;
+      }
       scene.render();
       if (finished) finished();
     };

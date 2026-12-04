@@ -106,6 +106,10 @@
 @media (max-width: 760px) {
   .ln-sec { min-height: 80vh; min-height: 80svh; padding: var(--s-6) var(--s-3) var(--s-6) var(--s-3); justify-content: flex-end; }
   .ln-hero { min-height: 100svh; justify-content: center; }
+  /* polish: each story chapter opens with a scene window (the top ~half of the screen shows the campus when the
+     chapter arrives); the card then scrolls up over it while it is read, so tall cards on short phones no longer
+     cover the subject at the chapter's own camera composition */
+  .ln-sec:not(.ln-hero) { padding-top: 52vh; padding-top: 52svh; }
   .ln-shade { background: linear-gradient(0deg, rgba(23, 26, 36, 0.9) 0%, rgba(23, 26, 36, 0.4) 50%, rgba(23, 26, 36, 0.15) 100%); }
   .ln-index { left: auto; right: var(--s-2); top: var(--s-3); transform: none; flex-direction: row; gap: var(--s-2); }
   .ln-index-name { display: none; }

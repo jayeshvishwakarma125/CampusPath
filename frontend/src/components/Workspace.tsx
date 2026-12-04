@@ -296,6 +296,23 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
     },
     [view, measureOccluders],
   );
+  /**
+   * Polish: after a block-triggered recalculation that changed the route, reframe (480 ms ease) only when the new
+   * route is not already fully visible clear of the panels, and never zoom in beyond the current level.
+   */
+  const reframeRoute = useCallback(
+    (r: RouteResponse["route"]) => {
+      if (!view) return;
+      const g = [...r.geometry, r.from.query_point, r.to.query_point];
+      const xs = g.map((q) => q[0]), zs = g.map((q) => q[1]);
+      const b: [number, number, number, number] = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        measureOccluders();
+        if (!view.boundsClear(b, 24)) view.fitBounds(b, true, 0.12, Math.min(3, view.scale));
+      }));
+    },
+    [view, measureOccluders],
+  );
   const blockedEdgeIdsRef = useRef(blockedEdgeIds);
   blockedEdgeIdsRef.current = blockedEdgeIds;
 
@@ -325,6 +342,7 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
         setRoute({ status: "done", response: res, error: null, recalc: diff ? { kind: "diff", diff } : null });
         setFocusStep(null);
         if (reason === "user") fitRoute(res.route);
+        else if (diff?.changed) reframeRoute(res.route);
       } catch (e) {
         if (seq !== reqSeq.current) return;
         lastQuery.current = query;
@@ -334,7 +352,7 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
         lastRoute.current = null;
       }
     },
-    [fitRoute],
+    [fitRoute, reframeRoute],
   );
 
   const findRoute = () => {
@@ -551,7 +569,9 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
         </motion.button>
         <motion.div className="ws-omni-wrap" initial={reducedMotion ? false : { y: -8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.05, duration: 0.24, ease: ease.settle }}>
           <div className="ws-omni">
-            <SearchBox variant="omnibox" placeholder="Where to?" label="Search places" onSelect={onOmniSelect} inputRef={omniRef} hint="/" />
+            {/* polish: the omnibox shows the place that is actually selected (or nothing); typing searches, leaving
+                without choosing restores it, clearing the text clears the selection */}
+            <SearchBox variant="omnibox" placeholder="Where to?" label="Search places" value={selected?.name ?? ""} onSelect={onOmniSelect} onClear={() => setSelectedId(null)} inputRef={omniRef} hint="/" />
             <button className="ws-omni-route" onClick={openTicket} aria-label="Directions" title="Directions"><Icon name="route" size={18} /></button>
           </div>
           {!labOpen && (

@@ -153,6 +153,9 @@
 .lab-scrubber:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
 
 /* ---- compare ---- */
+.lab-compare-wrap { position: absolute; inset: 0; background: var(--map-ground, var(--bg)); pointer-events: none; }
+.lab-compare-wrap .lab-compare { pointer-events: auto; }
+.lab-top { z-index: 2; }
 .lab-compare {
   position: absolute; left: var(--lab-m); top: var(--lab-top-y); right: calc(16px + 44px + 8px); bottom: var(--lab-bottom-y);
   display: grid; grid-template-columns: 1fr 1fr; gap: 8px; pointer-events: auto;

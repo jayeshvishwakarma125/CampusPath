@@ -130,8 +130,8 @@ const TRACE_VS = /* glsl */ `
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
   }`;
 const TRACE_FS = /* glsl */ `
-  uniform float uAlpha; varying float vShow; varying vec3 vColor;
-  void main() { if (vShow < 0.5) discard; gl_FragColor = vec4(vColor, uAlpha); }`;
+  uniform float uAlpha; uniform float uFade; varying float vShow; varying vec3 vColor;
+  void main() { if (vShow < 0.5 || uFade < 0.01) discard; gl_FragColor = vec4(vColor, uAlpha * uFade); }`;
 
 const RIBBON_VS = /* glsl */ `
   attribute vec2 aNormal; attribute float aSide; attribute float aDist;
@@ -534,7 +534,7 @@ export class CampusScene {
       const mat = new ShaderMaterial({
         vertexShader: TRACE_VS, fragmentShader: TRACE_FS, transparent: true, depthTest: false, side: DoubleSide,
         uniforms: {
-          uMpp: { value: this.roadMat.uniforms.uMpp.value }, uPos: { value: 0 }, uAlpha: { value: flat ? 0.9 : 1 },
+          uMpp: { value: this.roadMat.uniforms.uMpp.value }, uPos: { value: 0 }, uAlpha: { value: flat ? 0.9 : 1 }, uFade: { value: 1 },
           uNorm: { value: 1 }, uRamp: { value: flat ? 0 : 1 }, uStops: { value: ramp.stops.map(hexColor) },
         },
       });
@@ -544,6 +544,18 @@ export class CampusScene {
       this.scene.add(mesh);
       this.traceMeshes.push(mesh);
     });
+  }
+
+  /** 0..1 opacity of the algorithm traces (polish: they fade out as the Close chapter arrives). */
+  setTraceOpacity(o: number) {
+    for (const m of this.traceMeshes) (m.material as ShaderMaterial).uniforms.uFade.value = Math.max(0, Math.min(1, o));
+  }
+
+  /** 0..1 opacity of the lime route and its casing (polish: it fades with the descent into the 2D map). */
+  setRouteOpacity(o: number) {
+    const k = Math.max(0, Math.min(1, o));
+    if (this.ribbonMat) this.ribbonMat.uniforms.uAlpha.value = k;
+    if (this.casingMat) this.casingMat.uniforms.uAlpha.value = 0.9 * k;
   }
 
   /** Positions (events applied) per trace and, for ramp traces, the number of nodes settled so far. */

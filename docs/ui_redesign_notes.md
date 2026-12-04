@@ -466,3 +466,46 @@ check fails on the one-time raster stall described above (max 310 px against a 1
 
 **Known limitations.** Frame rates and the raster stall are measured with software rendering only. The landing remains
 dark-only by design. On phones the landing chapter cards cover much of the scene.
+
+## Final polish (after the final review)
+
+Six issues from the review, fixed without redesigning completed work:
+
+1. **Stale search box.** The omnibox is now bound to the selected place (`value = selected?.name ?? ""`, reusing the R2
+   SearchBox rule: an external change replaces typed text; leaving without choosing restores the real state); clearing
+   the text clears the selection. Checked: after choosing PK Kelkar Library the field names it; while its card stays
+   open after a route it still names it; closing the card empties it; changing an endpoint leaves it empty; typing
+   "Libr" shows the query and Esc restores the empty state.
+2. **Loud closing chapter.** The Dijkstra / A* traces fade out over the first part of Close (after their replay has
+   finished); campus, lighting and the lime route stay. During the descent the lime route fades with the flattening
+   buildings, so nothing vanishes at the cut. The Lab chapter is unchanged.
+3. **Mobile landing framing.** On phones each story chapter now opens with a scene window (`padding-top: 52svh`), and
+   in Discover, the Lab and Close the camera lifts the subject 25% of the screen height (portrait only); the portrait
+   Lab span fits the trace into the open area; The Line's follow span is 1.3× wider on portrait screens. At 390 × 844
+   and 320 × 640: the highlighted Discover stop, The Line's start and both Lab endpoints sit above the card.
+   Desktop compositions are unchanged.
+4. **Clipped Discover labels.** Landing labels are clamped inside the canvas, hidden when their anchor is off-screen,
+   and placed active stop first, skipping any that would cover a chapter card or another label (sizes cached, no
+   per-label layout). All six stops checked at 1440 × 900.
+5. **Compare leak.** The side-by-side panes sit on a full-bleed backdrop in the map ground colour; the top bar stacks
+   above it. No strip of the main map, pin or label shows between or beside the panes (both themes).
+6. **Route view.** (A) With a route shown, places within 56 px of it keep full markers and labels; the rest stay as
+   quieter 40% markers (still clickable) without labels, and label spacing widens. (B) The ticket may use the free
+   height (`calc(100vh - 200px)`): distance, time, breakdown, blocked roads and the recalculation note are visible
+   without scrolling at 1440 × 900 (611 / 611 px); the steps stay collapsible. (C) After a block-triggered
+   recalculation that changes the route, the camera reframes (480 ms ease) only if the new route is not already clear
+   of the panels, never zooming in beyond the current level.
+
+**Screenshots.** `docs/final-review/` (ignored by Git): `desktop/` (36) and `mobile/` (34), with
+`desktop-results.json`, `mobile-results.json` and `mobile-landing-results.json` / `-v2.json`. Seven mobile landing
+frames from the first mobile run predate fix 3 and are superseded by the `-chapter` frames (kept, not deleted).
+
+**Checks.** `npm test` 51/51; `npm run build` OK; `python -m pytest -q tests` 89 passed; `node scripts/ui_smoke.mjs`
+122/122; `node scripts/api_ui_calls.mjs` 47/47; `node scripts/check_contrast.mjs` 58/58. Review journeys: desktop
+37/37 (all six Discover stops, search states, route panel, reframed detour, Compare in both themes, handoff, calm
+tier, no console errors), mobile workspace / Lab 28/31 in the first run (the three failures were the pre-fix mobile
+landing framing), mobile landing after the fix 12/12 at 390 × 844 and 320 × 640. Regression harnesses: R2 Lab 140/140
+(1440 × 900, 1024 × 768, 390 × 844, both themes), R1 map 78/78.
+
+**Remaining limitations.** The one-time first-scroll stall under software rendering is unchanged and unknown on real
+GPUs. On phones the chapter card still covers the scene while it is being read (the scene window comes first).

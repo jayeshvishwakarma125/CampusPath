@@ -111,7 +111,11 @@ export function chapterViews(c: ChapterInput): View[] {
   const routeSpan = rb ? fitSpan((rb[2] - rb[0]) * 1.5 + 200, (rb[3] - rb[1]) * 1.5 + 200, c.aspect) : fit(0.3, 0.3);
   const tb = c.traceBox;
   const labTarget: [number, number] = tb ? [(tb[0] + tb[2]) / 2, (tb[1] + tb[3]) / 2] : routeTarget;
-  const labSpan = tb ? Math.max(routeSpan, fitSpan((tb[2] - tb[0]) * 1.15 + 120, (tb[3] - tb[1]) * 1.15 + 120, c.aspect)) : routeSpan * 1.3;
+  // phones: the Lab card covers roughly the lower half, so the trace is fitted into the upper ~45% instead of the
+  // whole portrait height (the camera lifts it there; see Landing.tsx), which keeps the campus large enough to read
+  const labSpan = !tb ? routeSpan * 1.3
+    : portrait ? Math.max(((tb[3] - tb[1]) * 1.1 + 100) * 0.85 / 0.45, ((tb[2] - tb[0]) * 1.1 + 100) / c.aspect)
+    : Math.max(routeSpan, fitSpan((tb[2] - tb[0]) * 1.15 + 120, (tb[3] - tb[1]) * 1.15 + 120, c.aspect));
   return [
     { elevation: 64, azimuth: -32, span: fit(0.58, 0.58) * (portrait ? 1.05 : 1), target: [lerp(cx, o[0], 0.45), lerp(cz, o[1], 0.45)], at: 0 },
     { elevation: 40, azimuth: -14, span: fit(0.3, 0.3), target: [lerp(cx, o[0], 0.7), lerp(cz, o[1], 0.7)], at: 0.2 },
@@ -138,7 +142,7 @@ export function cinematicTrack(base: View[], anchors: number[], stops: [number, 
     out.push({ elevation: 38 - 4 * Math.sin(t * Math.PI), azimuth: -34 + 52 * t, span: fitSpan(430, 430, aspect), target: s, at: a(2) + (a(3) - a(2)) * 0.6 * t });
   });
   // The Line starts where the route starts, framed like the camera that then rides along it (no zoom-out detour)
-  out.push(lineStart ? { elevation: 38, azimuth: base[3].azimuth, span: fitSpan(470, 470, aspect), target: lineStart, at: a(3) } : { ...base[3], at: a(3) });
+  out.push(lineStart ? { elevation: 38, azimuth: base[3].azimuth, span: fitSpan(470, 470, aspect) * (aspect < 0.8 ? 1.3 : 1), target: lineStart, at: a(3) } : { ...base[3], at: a(3) });
   out.push({ ...base[4], at: a(4) });
   out.push({ ...base[4], azimuth: base[4].azimuth + 24, elevation: base[4].elevation - 6, span: base[4].span * 0.94, at: a(4) + (a(5) - a(4)) * 0.6 });
   out.push({ ...base[5], at: 1 });
