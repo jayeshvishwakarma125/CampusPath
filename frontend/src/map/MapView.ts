@@ -11,8 +11,9 @@ import { drawBase, drawVignette, mixHex, type BuildingTint } from "./base";
 import { fitBounds as fitCamera, freeRect, type Rect } from "./fit";
 import { BAND, labelPriority, placeLabels, zoomBand, type LabelCandidate } from "./labels";
 import { walkerDuration } from "../workspace/logic";
-import { componentColor } from "../lab/labLogic";
+import { buildTraceRamp, diffColors, diffEdges, OKABE_ITO, rampAt, type TraceRamp } from "../lab/labLogic";
 import { NEVER, TraceModel } from "./trace";
+import { roadWidthPx } from "./roads";
 
 export type MapMode = "select" | "pick-from" | "pick-to" | "block";
 
@@ -57,19 +58,37 @@ function applyPalette(t: ThemeName) {
 }
 applyPalette(getTheme());
 
+/** Algorithm Lab ramp per theme: six OKLCH stops (labLogic.buildTraceRamp), sampled into 24 buckets for batching. */
+const RAMP_BUCKETS = 24;
+const TRACE_RAMPS: Partial<Record<ThemeName, { ramp: TraceRamp; buckets: string[] }>> = {};
+function traceRamp(t: ThemeName) {
+  let r = TRACE_RAMPS[t];
+  if (!r) {
+    const ramp = buildTraceRamp(t, MAP_PALETTES[t].ground);
+    r = TRACE_RAMPS[t] = { ramp, buckets: Array.from({ length: RAMP_BUCKETS }, (_, i) => rampAt(ramp, i / (RAMP_BUCKETS - 1))) };
+  }
+  return r;
+}
+/** Trace stroke width in px: the road's own tier width × 1.15 (steps / corridors use the tier-3 width). */
+const traceWidthPx = (tier: 1 | 2 | 3 | "steps" | "corridor", scale: number) => roadWidthPx(typeof tier === "number" ? tier : 3, scale) * 1.15;
+const tierSlot = (tier: 1 | 2 | 3 | "steps" | "corridor") => (tier === 1 ? 0 : tier === 2 ? 1 : 2);
+/** First index i with arr[i] ≥ v (arr ascending). */
+function lowerBound(arr: ArrayLike<number>, v: number, key: (x: number) => number = (x) => x) {
+  let lo = 0, hi = arr.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (key(arr[mid]) < v) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
 /** Colour with alpha, from #RRGGBB. */
 function alpha(hex: string, a: number) {
   const h = hex.replace("#", "");
   return `rgba(${parseInt(h.slice(0, 2), 16)},${parseInt(h.slice(2, 4), 16)},${parseInt(h.slice(4, 6), 16)},${a})`;
 }
 
-/** Sequential ramp over the theme's three stops. */
-function themeRamp(f: number) {
-  const st = C.ramp.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
-  const x = Math.max(0, Math.min(1, f)) * 2, i = Math.min(1, Math.floor(x)), t = x - i;
-  const c = st[i].map((v, j) => Math.round(v + (st[i + 1][j] - v) * t));
-  return `rgb(${c[0]},${c[1]},${c[2]})`;
-}
 
 
 const MIN_SCALE = 0.05;
@@ -105,8 +124,12 @@ export class MapView {
   /** Previous route shown at 25% while a recalculated one draws (after blocking). */
   ghostRoute: Route | null = null;
   private walkerStart = 0;
-  /** 0..1 dimming of the base network (Algorithm Lab). */
-  networkDim = 0;
+  /** Algorithm Lab mode: base at full opacity, place labels kept, category markers hidden. */
+  labMode = false;
+  /** Building rendering (Lab option): filled footprints or outlines. */
+  buildingStyle: "solid" | "outline" = "solid";
+  /** Compare → difference view: edges examined by Dijkstra only / A* only / both, at the given positions. */
+  diff: { d: TraceModel; a: TraceModel; posD: number; posA: number; route: Route | null } | null = null;
   stepFocus: StepFocus | null = null;
   pins: { from?: Point; to?: Point } = {};
   trace: TraceModel | null = null;
@@ -127,7 +150,10 @@ export class MapView {
   /** DOM rectangles (canvas coordinates) covered by UI; fits frame targets around them. */
   occluders: Rect[] = [];
   /** 0.8 × the scale that fits the campus core in the full canvas. */
-  private minScale = MIN_SCALE;
+  private _minScale = MIN_SCALE;
+  private labMinScale = MIN_SCALE;
+  private get minScale() { return this.labMode ? Math.min(this._minScale, this.labMinScale) : this._minScale; }
+  private set minScale(v: number) { this._minScale = v; }
   private cache: { canvas: HTMLCanvasElement; cam: Camera; w: number; h: number; dpr: number; key: string; m: number } | null = null;
   private tints: BuildingTint[] = [];
   private tintsKey = "";
@@ -140,6 +166,15 @@ export class MapView {
   /** Diagnostics for automated checks (labels placed, band, base renders). */
   stats = { band: "A", labels: 0, roadLabels: 0, markers: 0, baseRenders: 0, baseBlits: 0, landmarks: 0 };
   private labelWidth = new Map<string, number>();
+  /** Incrementally painted trace layer (screen space with a 20% margin, its own camera). */
+  private tl: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; cam: Camera; w: number; h: number; dpr: number; m: number; key: string; model: TraceModel; painted: number; norm: number } | null = null;
+  /** Event ranges painted in the last 120 ms (examined-edge flash). */
+  private flashes: { a: number; b: number; t: number }[] = [];
+  private nodeEdges: Map<string, number[]> | null = null;
+  private diffCache: { key: string; flags: Uint8Array } | null = null;
+  /** Bounds of the last programmatic fit (diagnostics for the Lab's network fit). */
+  private lastFit: [number, number, number, number] | null = null;
+  traceStats = { fullPaints: 0, incPaints: 0, blits: 0, flashFrames: 0 };
 
   constructor(private canvas: HTMLCanvasElement, readonly world: World, private cb: MapCallbacks) {
     this.ctx = canvas.getContext("2d")!;
@@ -256,6 +291,9 @@ export class MapView {
     const b = this.coreBounds();
     const fit = Math.min(this.w / Math.max(1, b[2] - b[0]), this.h / Math.max(1, b[3] - b[1]));
     this.minScale = Math.max(MIN_SCALE, 0.8 * fit);
+    // the Lab may show the whole routable network (BFS / DFS / components reach far beyond the campus core)
+    const wb = this.world.bounds;
+    this.labMinScale = Math.max(MIN_SCALE, 0.5 * Math.min(this.w / Math.max(1, wb[2] - wb[0]), this.h / Math.max(1, wb[3] - wb[1])));
   }
 
   private coreBounds(): [number, number, number, number] {
@@ -292,8 +330,9 @@ export class MapView {
     return fitCamera(b, { width: this.w, height: this.h }, this.occ(), { pad: padPx, minScale: this.minScale, maxScale: Math.min(maxScale, MAX_SCALE) }).camera;
   }
 
-  fitBounds(b: [number, number, number, number], animate = true, pad = 0.08, maxScale = 4) {
-    this.flyTo(this.cameraFor(b, pad, maxScale), animate, 480, easeTravel);
+  fitBounds(b: [number, number, number, number], animate = true, pad = 0.08, maxScale = 4, dur = 480) {
+    this.lastFit = b;
+    this.flyTo(this.cameraFor(b, pad, maxScale), animate, dur, easeTravel);
   }
 
   /** Fit the campus core (building rings + location anchors) around the UI, 24 px padding, 480 ms. */
@@ -312,6 +351,14 @@ export class MapView {
     const fill = Math.max((p1.x - p0.x) / (f.x1 - f.x0), (p1.y - p0.y) / (f.y1 - f.y0));
     const hidden = occ.filter((o) => p0.x < o.x1 && p1.x > o.x0 && p0.y < o.y1 && p1.y > o.y0).length;
     this.canvas.dataset.mapFit = JSON.stringify({ fill: +fill.toFixed(3), occludersOverCore: hidden, free: [f.x0, f.y0, f.x1, f.y1].map(Math.round), core: [p0.x, p0.y, p1.x, p1.y].map(Math.round) });
+    if (this.lastFit) {
+      const lb = this.lastFit;
+      const q0 = this.toScreen(lb[0], lb[1]), q1 = this.toScreen(lb[2], lb[3]);
+      const g = freeRect({ width: this.w, height: this.h }, occ, lb[2] - lb[0], lb[3] - lb[1], 24);
+      const lf = Math.max((q1.x - q0.x) / (g.x1 - g.x0), (q1.y - q0.y) / (g.y1 - g.y0));
+      const lh = occ.filter((o) => q0.x < o.x1 - 0.5 && q1.x > o.x0 + 0.5 && q0.y < o.y1 - 0.5 && q1.y > o.y0 + 0.5).length;
+      this.canvas.dataset.lastFit = JSON.stringify({ fill: +lf.toFixed(3), occludersOverBounds: lh, free: [g.x0, g.y0, g.x1, g.y1].map(Math.round), bounds: [q0.x, q0.y, q1.x, q1.y].map(Math.round) });
+    }
   }
 
   /** Last fit result for diagnostics: fraction of the free rectangle the campus core spans. */
@@ -402,6 +449,7 @@ export class MapView {
       again = again || this.hoverT < 1;
     }
     if (this.route && this.route.geometry.length > 1 && !reducedMotion() && !this.trace) again = true;
+    if (this.flashes.length) again = true;
     applyPalette(getTheme());
     this.draw(now);
     if (this.fade) {
@@ -417,6 +465,7 @@ export class MapView {
     // read-only camera for automated UI checks (scripts/ui_smoke.mjs)
     this.canvas.dataset.cam = `${this.cam.cx.toFixed(3)},${this.cam.cz.toFixed(3)},${this.cam.scale.toFixed(5)}`;
     this.canvas.dataset.mapStats = JSON.stringify(this.stats);
+    if (this.trace || this.diff) this.canvas.dataset.traceStats = JSON.stringify(this.traceStats);
     if (again) this.request();
   };
 
@@ -429,7 +478,7 @@ export class MapView {
   private renderBase(now: number) {
     this.ensureTints();
     const pal = MAP_PALETTES[paletteTheme ?? "dark"];
-    const key = `${paletteTheme}|${this.showClosed}|${this.networkDim}|${this.tintsKey}`;
+    const key = `${paletteTheme}|${this.showClosed}|${this.buildingStyle}|${this.tintsKey}`;
     const c = this.cache;
     const same = c && c.key === key && c.w === this.w && c.h === this.h && c.dpr === this.dpr;
     const exact = same && c!.cam.cx === this.cam.cx && c!.cam.cz === this.cam.cz && c!.cam.scale === this.cam.scale;
@@ -441,7 +490,7 @@ export class MapView {
       canvas.width = Math.round(cw * this.dpr);
       canvas.height = Math.round(ch * this.dpr);
       const cctx = canvas.getContext("2d")!;
-      drawBase(cctx, this.cam, pal, { world: this.world, width: cw, height: ch, dpr: this.dpr, tints: this.tints, showClosed: this.showClosed, dim: this.networkDim * 0.88, theme: paletteTheme ?? "dark" });
+      drawBase(cctx, this.cam, pal, { world: this.world, width: cw, height: ch, dpr: this.dpr, tints: this.tints, showClosed: this.showClosed, buildings: this.buildingStyle, theme: paletteTheme ?? "dark" });
       this.cache = { canvas, cam: { ...this.cam }, w: this.w, h: this.h, dpr: this.dpr, key, m };
       this.stats.baseRenders++;
       this.reportFit();
@@ -495,7 +544,7 @@ export class MapView {
     }
     const hb = this.hoverBuilding >= 0 ? this.hoverBuilding
       : this.hoverLoc ? this.world.buildingByLocation.get(this.hoverLoc) ?? -1 : -1;
-    if (hb >= 0 && hb !== sel && !this.trace) {
+    if (hb >= 0 && hb !== sel && !this.labMode) {
       const path = this.world.buildings[hb].path;
       ctx.globalAlpha = this.hoverT;
       ctx.fillStyle = alpha(paletteTheme === "light" ? "#FFFFFF" : C.paper, paletteTheme === "light" ? 0.35 : 0.12);
@@ -527,19 +576,24 @@ export class MapView {
       ctx.globalAlpha = 1;
     }
 
-    if (this.trace) this.drawTrace(this.trace, this.tracePos);
+    if (this.diff) this.drawDiff(this.diff);
+    else if (this.trace) {
+      this.renderTraceLayer(this.trace, now);
+      this.setWorldTransform();
+      this.drawTraceOverlay(this.trace, Math.max(0, Math.min(this.trace.length, this.tracePos)), now);
+    } else this.tl = null;
     if (this.ghostRoute && this.route) {
       ctx.globalAlpha = 0.25;
       this.drawRoute(this.ghostRoute, 1, C.paper, false);
       ctx.globalAlpha = 1;
     }
     if (this.route) this.drawRoute(this.route, this.routeProgress, C.route);
-    if (this.route && this.routeProgress >= 1 && !this.trace && !reducedMotion()) this.drawWalker(this.route);
+    if (this.route && this.routeProgress >= 1 && !this.labMode && !reducedMotion()) this.drawWalker(this.route);
     if (this.stepFocus) this.drawStepFocus(this.stepFocus);
 
     // ---- screen space ----
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    if (!this.trace) this.drawMarkers();
+    this.drawMarkers();
     this.drawPins();
     this.drawCurrentLabel();
     this.drawHoverLabel();
@@ -649,133 +703,315 @@ export class MapView {
     ctx.stroke(p);
   }
 
-  /**
-   * Algorithm Lab states, all from the engine's events: undiscovered nodes are not drawn (network dimmed);
-   * frontier = lime ring; finalised = filled on a sequential ramp by finalisation order (BFS: by level;
-   * components: Okabe–Ito per component, rc0 muted, others emphasised); examined edges flash in paper for a
-   * short window of events then stay faint; current node enlarged with its label; final path in lime.
-   */
-  private drawTrace(t: TraceModel, pos: number) {
-    const ctx = this.ctx;
-    const s = this.cam.scale;
-    const w = this.world;
-    const flash = Math.max(8, Math.min(160, Math.round(t.length / 120)));
-    const old = new Path2D(), fresh = new Path2D();
-    for (let i = 0; i < t.examAt.length && t.examAt[i] < pos; i++) {
-      const o = t.examEdge[i] * 4;
-      const p = t.examAt[i] >= pos - flash ? fresh : old;
-      p.moveTo(w.edgeXY[o], w.edgeXY[o + 1]);
-      p.lineTo(w.edgeXY[o + 2], w.edgeXY[o + 3]);
-    }
-    ctx.lineCap = "round";
-    ctx.strokeStyle = alpha(C.blue, 0.28);
-    ctx.lineWidth = 1.4 / s;
-    ctx.stroke(old);
-    ctx.strokeStyle = alpha(C.paper, 0.9);
-    ctx.lineWidth = 2.4 / s;
-    ctx.stroke(fresh);
-
-    // DFS traversal tree (parent → node, from the discovering examine) and backtrack marks
-    if (t.algorithm === "dfs") {
-      const tree = new Path2D();
-      for (let i = 0; i < t.nodeCount; i++) {
-        const par = t.dfsParent[i];
-        if (par < 0 || t.doneAt[i] >= pos) continue;
-        tree.moveTo(t.nodeX[par], t.nodeZ[par]);
-        tree.lineTo(t.nodeX[i], t.nodeZ[i]);
+  // ---------- Algorithm Lab ----------
+  /** World edges at each graph node (key: decimetre coordinates, as in node ids). */
+  private edgesAtNode() {
+    if (!this.nodeEdges) {
+      const m = new Map<string, number[]>();
+      const xy = this.world.edgeXY;
+      for (let i = 0; i < this.world.edgeIds.length; i++) {
+        for (const o of [0, 2]) {
+          const k = `${Math.round(xy[i * 4 + o] * 10)}|${Math.round(xy[i * 4 + o + 1] * 10)}`;
+          const l = m.get(k);
+          if (l) l.push(i);
+          else m.set(k, [i]);
+        }
       }
-      ctx.strokeStyle = alpha(C.paper, 0.55);
-      ctx.lineWidth = 1.6 / s;
-      ctx.stroke(tree);
+      this.nodeEdges = m;
     }
+    return this.nodeEdges;
+  }
 
-    const r = clamp(2.8 / s, 0.6, 9);
-    const buckets = new Map<string, Path2D>();
-    const big = new Map<string, Path2D>();
-    const frontier = new Path2D();
-    const add = (p: Path2D, i: number, rr: number) => {
-      p.moveTo(t.nodeX[i] + rr, t.nodeZ[i]);
-      p.arc(t.nodeX[i], t.nodeZ[i], rr, 0, Math.PI * 2);
+  /** Real name for a graph node: a named road through it, else the nearest place within 60 m, else its road type. */
+  nodeName(x: number, z: number): string {
+    const edges = this.edgesAtNode().get(`${Math.round(x * 10)}|${Math.round(z * 10)}`) ?? [];
+    for (const e of edges) if (this.world.edgeName[e]) return this.world.edgeName[e]!;
+    let best: LocationSummary | null = null, bd = 60;
+    for (const l of this.locations) {
+      const d = Math.hypot(l.anchor[0] - x, l.anchor[1] - z);
+      if (d < bd) { bd = d; best = l; }
+    }
+    if (best) return `near ${best.name}`;
+    const t = edges.length ? this.world.edgeType[edges[0]] : null;
+    return t ? `unnamed ${t.replace(/_/g, " ")}` : "unnamed path";
+  }
+
+  /**
+   * Ramp normaliser at a playback position, so the six-stop ramp always spans what has been finalised so far
+   * (earliest = blue … latest = amber, also mid-run): BFS the current level, otherwise the number of finalised nodes.
+   * Quantised in ×1.08 steps so the layer repaints in full only when the scale shifts, not on every event.
+   */
+  private rampNorm(t: TraceModel, pos: number) {
+    const raw = t.algorithm === "bfs" ? (pos > 0 ? t.levelAt[Math.min(pos, t.length) - 1] : 0) : lowerBound(t.doneOrder, pos, (i) => t.doneAt[i]) - 1;
+    if (raw <= 1) return 1;
+    if (t.algorithm === "bfs") return raw;
+    return Math.round(Math.pow(1.08, Math.ceil(Math.log(raw) / Math.log(1.08))));
+  }
+  /** Ramp fraction of a node: BFS its level, otherwise its finalisation order (DFS: discovery order), ÷ norm. */
+  private rampFraction(t: TraceModel, i: number, norm: number) {
+    if (i < 0) return 0;
+    if (t.algorithm === "bfs") return Math.max(0, t.colorKey[i]) / norm;
+    return t.settleRank[i] >= 0 ? t.settleRank[i] / norm : 0;
+  }
+
+  /**
+   * The trace layer holds everything that only accumulates (examined edges, finalised tree edges, settled discs,
+   * component edges). New events are painted onto it incrementally; a camera change rebuilds it once the camera
+   * settles (during a gesture it is scaled like the base). Paint batches: ≤ 3 tiers × 24 colours per state.
+   */
+  private renderTraceLayer(t: TraceModel, now: number) {
+    const pos = Math.max(0, Math.min(t.length, this.tracePos));
+    const key = `${paletteTheme}|${this.w}|${this.h}|${this.dpr}`;
+    let L = this.tl;
+    const camSame = !!L && L.cam.cx === this.cam.cx && L.cam.cz === this.cam.cz && L.cam.scale === this.cam.scale;
+    const ratio = L ? this.cam.scale / L.cam.scale : 1;
+    const norm = this.rampNorm(t, pos);
+    const full = !L || L.model !== t || L.key !== key || pos < L.painted || L.norm !== norm || (!camSame && !(this.moving(now) && ratio > 0.5 && ratio < 2));
+    if (full) {
+      const m = Math.round(0.2 * Math.max(this.w, this.h));
+      const canvas = L?.canvas ?? document.createElement("canvas");
+      canvas.width = Math.round((this.w + 2 * m) * this.dpr);
+      canvas.height = Math.round((this.h + 2 * m) * this.dpr);
+      const ctx = canvas.getContext("2d")!;
+      L = this.tl = { canvas, ctx, cam: { ...this.cam }, w: this.w, h: this.h, dpr: this.dpr, m, key, model: t, painted: 0, norm };
+      this.flashes = [];
+      this.paintTrace(L, 0, pos);
+      L.painted = pos;
+      this.traceStats.fullPaints++;
+    } else if (pos > L!.painted) {
+      this.paintTrace(L!, L!.painted, pos);
+      if (!reducedMotion()) this.flashes.push({ a: L!.painted, b: pos, t: now });
+      L!.painted = pos;
+      this.traceStats.incPaints++;
+    }
+    if (!camSame && !full) {
+      this.traceStats.blits++;
+      window.clearTimeout(this.rebuildTimer);
+      this.rebuildTimer = window.setTimeout(() => this.request(), 120);
+    }
+    const LL = this.tl!;
+    const k = this.cam.scale / LL.cam.scale, d = this.dpr;
+    this.ctx.setTransform(k, 0, 0, k,
+      d * (this.w / 2 - k * (this.w / 2 + LL.m) + (LL.cam.cx - this.cam.cx) * this.cam.scale),
+      d * (this.h / 2 - k * (this.h / 2 + LL.m) + (LL.cam.cz - this.cam.cz) * this.cam.scale));
+    this.ctx.drawImage(LL.canvas, 0, 0);
+  }
+
+  /** Paints events [a, b) of the trace onto the layer, along the real edge geometry. */
+  private paintTrace(L: NonNullable<MapView["tl"]>, a: number, b: number) {
+    const t = L.model, c = L.ctx, s = L.cam.scale, d = L.dpr, w = this.world, xy = w.edgeXY;
+    if (a === 0) {
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.clearRect(0, 0, L.canvas.width, L.canvas.height);
+    }
+    if (b <= a) return;
+    c.setTransform(d * s, 0, 0, d * s, d * (L.w / 2 + L.m - L.cam.cx * s), d * (L.h / 2 + L.m - L.cam.cz * s));
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    const theme = paletteTheme ?? "dark";
+    const R = traceRamp(theme).buckets;
+    const bucket = (f: number) => Math.round(Math.max(0, Math.min(1, f)) * (RAMP_BUCKETS - 1));
+    const add = (m: Map<number, Path2D>, slot: number, e: number) => {
+      let p = m.get(slot);
+      if (!p) m.set(slot, (p = new Path2D()));
+      p.moveTo(xy[e * 4], xy[e * 4 + 1]);
+      p.lineTo(xy[e * 4 + 2], xy[e * 4 + 3]);
     };
-    const doneSoFar = Math.max(1, t.doneCount);
-    for (let i = 0; i < t.nodeCount; i++) {
-      if (t.doneAt[i] < pos) {
-        let col: string, emph = false;
-        if (t.algorithm === "components") {
-          const id = t.componentIds[t.colorKey[i]] ?? "";
-          col = id === "rc0" ? C.compMain : componentColor(t.colorKey[i], id);
-          emph = id !== "rc0";
-        } else if (t.algorithm === "bfs") col = themeRamp(t.maxColorKey > 0 ? Math.floor((t.colorKey[i] / t.maxColorKey) * 16) / 16 : 1);
-        else col = themeRamp(Math.floor((t.settleRank[i] / doneSoFar) * 16) / 16);
-        const m = emph ? big : buckets;
-        let b = m.get(col);
-        if (!b) m.set(col, (b = new Path2D()));
-        add(b, i, emph ? r * 1.8 : r);
-      } else if (t.pushAt[i] < pos && t.doneAt[i] !== t.pushAt[i]) add(frontier, i, r * 1.25);
+    const stroke = (m: Map<number, Path2D>, color: (k: number) => string, alphaV: number, widen = 1) => {
+      c.globalAlpha = alphaV;
+      for (const [slot, p] of m) {
+        c.strokeStyle = color(slot);
+        c.lineWidth = (traceWidthPx(slot % 3 === 0 ? 1 : slot % 3 === 1 ? 2 : 3, s) * widen) / s;
+        c.stroke(p);
+      }
+      c.globalAlpha = 1;
+    };
+    // finalised nodes in [a, b) (doneOrder is sorted by doneAt)
+    const j0 = lowerBound(t.doneOrder, a, (i) => t.doneAt[i]);
+    let j1 = j0;
+    while (j1 < t.doneOrder.length && t.doneAt[t.doneOrder[j1]] < b) j1++;
+
+    if (t.algorithm === "components") {
+      // an edge belongs to a component once both of its end nodes carry that component's label
+      const main = new Map<number, Path2D>(), other = new Map<number, Path2D>();
+      const ne = this.edgesAtNode();
+      for (let j = j0; j < j1; j++) {
+        const i = t.doneOrder[j];
+        for (const e of ne.get(`${Math.round(t.nodeX[i] * 10)}|${Math.round(t.nodeZ[i] * 10)}`) ?? []) {
+          const atStart = Math.abs(xy[e * 4] - t.nodeX[i]) < 0.05 && Math.abs(xy[e * 4 + 1] - t.nodeZ[i]) < 0.05;
+          const o = atStart ? 2 : 0;
+          const oi = t.nodeIndex.get(`n_${Math.round(xy[e * 4 + o] * 10)}_${Math.round(xy[e * 4 + o + 1] * 10)}`);
+          if (oi === undefined || t.doneAt[oi] > t.doneAt[i] || t.colorKey[oi] !== t.colorKey[i]) continue;
+          const id = t.componentIds[t.colorKey[i]];
+          if (id === t.mainComponent) add(main, tierSlot(w.edgeTier[e]), e);
+          else add(other, (t.colorKey[i] % OKABE_ITO.length) * 3 + tierSlot(w.edgeTier[e]), e);
+        }
+      }
+      stroke(main, () => C.compMain, 1);
+      if (theme === "light") stroke(other, () => C.midnight, 0.9, 1.9);
+      stroke(other, (k) => OKABE_ITO[Math.floor(k / 3)], 1, 1.5);
+    } else {
+      // examined edges (lighter) then finalised tree edges (full), coloured by the expanding node's ramp position
+      const exam = new Map<number, Path2D>(), tree = new Map<number, Path2D>();
+      for (let i = lowerBound(t.examAt, a); i < t.examAt.length && t.examAt[i] < b; i++) {
+        const e = t.examEdge[i];
+        add(exam, bucket(this.rampFraction(t, t.examFrom[i], L.norm)) * 3 + tierSlot(w.edgeTier[e]), e);
+      }
+      for (let j = j0; j < j1; j++) {
+        const i = t.doneOrder[j], e = t.treeEdge[i];
+        if (e >= 0) add(tree, bucket(this.rampFraction(t, i, L.norm)) * 3 + tierSlot(w.edgeTier[e]), e);
+      }
+      stroke(exam, (k) => R[Math.floor(k / 3)], 0.5);
+      stroke(tree, (k) => R[Math.floor(k / 3)], 1);
     }
-    for (const [col, p] of buckets) {
-      ctx.fillStyle = col;
-      ctx.fill(p);
+    // settled discs only when zoomed in (≥ 0.9 px/m), radius 2–5 px
+    if (s >= 0.9 && j1 > j0) {
+      const r = clamp(s * 1.5, 2, 5) / s;
+      const discs = new Map<string, Path2D>();
+      for (let j = j0; j < j1; j++) {
+        const i = t.doneOrder[j];
+        const col = t.algorithm === "components"
+          ? (t.componentIds[t.colorKey[i]] === t.mainComponent ? C.compMain : OKABE_ITO[t.colorKey[i] % OKABE_ITO.length])
+          : R[bucket(this.rampFraction(t, i, L.norm))];
+        let p = discs.get(col);
+        if (!p) discs.set(col, (p = new Path2D()));
+        p.moveTo(t.nodeX[i] + r, t.nodeZ[i]);
+        p.arc(t.nodeX[i], t.nodeZ[i], r, 0, Math.PI * 2);
+      }
+      for (const [col, p] of discs) {
+        c.fillStyle = col;
+        c.fill(p);
+      }
     }
-    for (const [col, p] of big) {
-      ctx.fillStyle = col;
-      ctx.fill(p);
-      ctx.strokeStyle = C.midnight;
-      ctx.lineWidth = 1 / s;
+  }
+
+  /** Per-frame Lab overlay: flash, frontier, backtrack ticks, final path, endpoint buildings, current node. */
+  private drawTraceOverlay(t: TraceModel, pos: number, now: number) {
+    const ctx = this.ctx, s = this.cam.scale, w = this.world, xy = w.edgeXY;
+    // examined-edge flash: paper, 120 ms, never with reduced motion
+    this.flashes = this.flashes.filter((f) => now - f.t < 120);
+    if (reducedMotion()) this.flashes = [];
+    if (this.flashes.length) this.traceStats.flashFrames++;
+    for (const f of this.flashes) {
+      const p = new Path2D();
+      for (let i = lowerBound(t.examAt, f.a); i < t.examAt.length && t.examAt[i] < f.b; i++) {
+        const e = t.examEdge[i];
+        p.moveTo(xy[e * 4], xy[e * 4 + 1]);
+        p.lineTo(xy[e * 4 + 2], xy[e * 4 + 3]);
+      }
+      ctx.globalAlpha = 0.9 * (1 - (now - f.t) / 120);
+      ctx.strokeStyle = C.paper;
+      ctx.lineWidth = (traceWidthPx(2, s) + 1) / s;
       ctx.stroke(p);
     }
-    ctx.strokeStyle = C.route;
-    ctx.lineWidth = Math.max(1.4 / s, r * 0.45);
-    ctx.stroke(frontier);
-
-    if (t.algorithm === "dfs") {
-      const bt = new Path2D();
-      for (let j = 0; j < t.backtrackAt.length && t.backtrackAt[j] < pos; j++) {
-        const i = t.backtrackNode[j], q = r * 2.2;
-        bt.rect(t.nodeX[i] - q, t.nodeZ[i] - q, q * 2, q * 2);
-      }
-      ctx.strokeStyle = alpha(C.paper, 0.75);
-      ctx.lineWidth = 1.2 / s;
-      ctx.stroke(bt);
-    }
-
-    // final path (lime), only once the engine has emitted it
-    if (pos > t.pathAt && t.pathPoints.length > 1) {
-      ctx.beginPath();
-      t.pathPoints.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
-      ctx.strokeStyle = C.midnight;
-      ctx.lineWidth = 8 / s;
-      ctx.stroke();
-      ctx.strokeStyle = C.route;
-      ctx.lineWidth = 5 / s;
-      ctx.stroke();
-    }
-    if (this.traceRoute && pos >= t.length) this.drawRoute(this.traceRoute, 1, C.route);
-
-    // current node, enlarged, with its id and value from the event that made it current
-    const k = pos < t.length || t.algorithm !== "components" ? t.currentEvent(pos) : -1;
+    ctx.globalAlpha = 1;
+    const k = t.algorithm === "components" ? -1 : t.currentEvent(pos);
     const cur = k >= 0 ? t.currentAt[k] : -1;
+    // frontier: lime rings (6 px, 2 px stroke) when zoomed in; further out only the current expansion's frontier
+    if (t.algorithm !== "components") {
+      const ring = new Path2D(), rr = 3 / s, from = s >= 0.9 ? -1 : Math.max(0, k);
+      for (let i = 0; i < t.nodeCount; i++) {
+        if (t.pushAt[i] < pos && t.doneAt[i] >= pos && t.pushAt[i] >= from) {
+          ring.moveTo(t.nodeX[i] + rr, t.nodeZ[i]);
+          ring.arc(t.nodeX[i], t.nodeZ[i], rr, 0, Math.PI * 2);
+        }
+      }
+      ctx.strokeStyle = C.route;
+      ctx.lineWidth = 2 / s;
+      ctx.stroke(ring);
+    }
+    // DFS backtracking ticks (all when zoomed in, the last 12 further out)
+    if (t.algorithm === "dfs") {
+      let n = 0;
+      while (n < t.backtrackAt.length && t.backtrackAt[n] < pos) n++;
+      const tick = new Path2D(), q = 5 / s;
+      for (let j = s >= 0.9 ? 0 : Math.max(0, n - 12); j < n; j++) {
+        const i = t.backtrackNode[j];
+        tick.moveTo(t.nodeX[i] - q, t.nodeZ[i] + q);
+        tick.lineTo(t.nodeX[i] + q, t.nodeZ[i] - q);
+      }
+      ctx.strokeStyle = C.paper;
+      ctx.lineWidth = 2 / s;
+      ctx.stroke(tick);
+    }
+    // final path: the engine's route geometry (lime core, theme casing) once the path event has been applied
+    if (pos > t.pathAt) {
+      if (this.traceRoute) this.drawRoute(this.traceRoute, 1, C.route);
+      else if (t.pathPoints.length > 1) {
+        const p = new Path2D();
+        t.pathPoints.forEach((q, i) => (i ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1])));
+        ctx.strokeStyle = C.routeCasing;
+        ctx.lineWidth = 7 / s;
+        ctx.stroke(p);
+        ctx.strokeStyle = C.route;
+        ctx.lineWidth = 4.5 / s;
+        ctx.stroke(p);
+      }
+      // endpoint buildings: 2 px lime outline, fill untouched
+      for (const pin of [this.pins.from, this.pins.to]) {
+        const bi = pin ? w.buildingAt(pin[0], pin[1]) : -1;
+        if (bi < 0) continue;
+        ctx.strokeStyle = C.route;
+        ctx.lineWidth = 2 / s;
+        ctx.stroke(w.buildings[bi].path);
+      }
+    }
+    // current node: 9 px disc with its real road / place name
     if (cur >= 0 && pos < t.length) {
       ctx.beginPath();
-      ctx.arc(t.nodeX[cur], t.nodeZ[cur], 10 / s, 0, Math.PI * 2);
-      ctx.fillStyle = alpha(C.paper, 0.18);
+      ctx.arc(t.nodeX[cur], t.nodeZ[cur], 4.5 / s, 0, Math.PI * 2);
+      ctx.fillStyle = C.paper;
       ctx.fill();
-      ctx.strokeStyle = C.paper;
-      ctx.lineWidth = 2.5 / s;
+      ctx.strokeStyle = C.midnight;
+      ctx.lineWidth = 1.5 / s;
       ctx.stroke();
-      this.currentLabel = { x: t.nodeX[cur], z: t.nodeZ[cur], text: labelFor(t.response.events[k]) };
+      const v = labelFor(t.response.events[k]);
+      this.currentLabel = { x: t.nodeX[cur], z: t.nodeZ[cur], text: `${this.nodeName(t.nodeX[cur], t.nodeZ[cur])}${v ? " · " + v : ""}` };
     } else this.currentLabel = null;
+  }
+
+  /** Compare → difference: edges examined by Dijkstra only (amber), both (violet), A* only (blue). */
+  private drawDiff(df: NonNullable<MapView["diff"]>) {
+    const key = `${df.posD}|${df.posA}|${df.d.length}|${df.a.length}`;
+    if (!this.diffCache || this.diffCache.key !== key) this.diffCache = { key, flags: diffEdges(this.world.edgeIds.length, df.d, df.posD, df.a, df.posA) };
+    const flags = this.diffCache.flags, xy = this.world.edgeXY, s = this.cam.scale, ctx = this.ctx;
+    const col = diffColors(paletteTheme ?? "dark");
+    const paths = [1, 2, 3].map(() => [new Path2D(), new Path2D(), new Path2D()]);
+    for (let e = 0; e < flags.length; e++) {
+      if (!flags[e]) continue;
+      const p = paths[flags[e] - 1][tierSlot(this.world.edgeTier[e])];
+      p.moveTo(xy[e * 4], xy[e * 4 + 1]);
+      p.lineTo(xy[e * 4 + 2], xy[e * 4 + 3]);
+    }
+    ctx.lineCap = "round";
+    ([[3, col.shared], [1, col.dOnly], [2, col.aOnly]] as [number, string][]).forEach(([f, c]) => {
+      ctx.strokeStyle = c;
+      paths[f - 1].forEach((p, slot) => {
+        ctx.lineWidth = traceWidthPx(slot === 0 ? 1 : slot === 1 ? 2 : 3, s) / s;
+        ctx.stroke(p);
+      });
+    });
+    this.currentLabel = null;
+    if (df.posD > df.d.pathAt && df.route) this.drawRoute(df.route, 1, C.route);
   }
 
   private currentLabel: { x: number; z: number; text: string } | null = null;
 
-  private drawCurrentLabel() {
-    if (!this.currentLabel || !this.trace) return;
-    const ctx = this.ctx;
+  /** Screen box of the current-node label (place labels keep clear of it). */
+  private currentLabelBox() {
+    if (!this.currentLabel || !this.trace || this.diff) return null;
     const p = this.toScreen(this.currentLabel.x, this.currentLabel.z);
-    ctx.font = `500 12px "JetBrains Mono Variable", ui-monospace, monospace`;
-    const w = ctx.measureText(this.currentLabel.text).width + 14;
-    const x = Math.min(this.w - w - 8, p.x + 14), y = p.y - 30;
+    const w = this.measureFont(UI_FONT(600, 12), this.currentLabel.text) + 14;
+    const x = Math.max(8, Math.min(this.w - w - 8, p.x + 14)), y = p.y - 30;
+    return { x0: x - 4, y0: y - 4, x1: x + w + 4, y1: y + 26, x, y, w };
+  }
+
+  private drawCurrentLabel() {
+    const box = this.currentLabelBox();
+    if (!box || !this.currentLabel) return;
+    const ctx = this.ctx;
+    ctx.font = UI_FONT(600, 12);
+    const { x, y, w } = box;
     ctx.fillStyle = alpha(C.paper, 0.96);
     roundRect(ctx, x, y, w, 22, 6);
     ctx.fill();
@@ -801,8 +1037,8 @@ export class MapView {
     this.markers = [];
     const filter = this.visibleCategories;
     const markerBoxes: { x0: number; y0: number; x1: number; y1: number }[] = [];
-    // markers
-    if (!this.trace) {
+    // markers (hidden in the Algorithm Lab; place and road labels stay)
+    if (!this.labMode) {
       const r = cfg.marker ? cfg.marker * 0.42 : 6;
       for (const l of this.locations) {
         if (!this.markerShown(l, band)) continue;
@@ -856,6 +1092,8 @@ export class MapView {
     if (band === "C" || band === "D") {
       this.world.buildings.forEach((b, i) => {
         if (!b.name || b.locationId) return;
+        // a place with the same name nearby already carries this label (e.g. "Flight Lab": place + unlinked footprint)
+        if (this.locations.some((l) => l.name === b.name && Math.hypot(l.anchor[0] - b.centroid[0], l.anchor[1] - b.centroid[1]) < 150)) return;
         const p = this.toScreen(b.centroid[0], b.centroid[1]);
         if (p.x < -200 || p.y < -50 || p.x > this.w + 200 || p.y > this.h + 50) return;
         const w = this.measureFont(font, b.name);
@@ -864,7 +1102,7 @@ export class MapView {
     }
     // band B: tier-1 road names along their longest straight run (≥ 120 px)
     const roadLabels: { text: string; x: number; y: number; angle: number }[] = [];
-    if (band === "B" && !this.trace) {
+    if (band === "B") {
       for (const [name, ch] of this.world.tier1Names) {
         const a = this.toScreen(ch[0], ch[1]), b = this.toScreen(ch[2], ch[3]);
         const len = Math.hypot(b.x - a.x, b.y - a.y);
@@ -881,7 +1119,9 @@ export class MapView {
         roadLabels.push({ text: name, x: mx, y: my, angle });
       }
     }
-    const kept = placeLabels(cands, { max: cfg.maxLabels, sep: cfg.sep, width: this.w, height: this.h, blocked: [...this.occ(), ...markerBoxes] });
+    const cur = this.currentLabelBox();
+    const kept = placeLabels(cands, { max: cfg.maxLabels, sep: cfg.sep, width: this.w, height: this.h, blocked: [...this.occ(), ...markerBoxes, ...(cur ? [cur] : [])] });
+    ctx.font = font;
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
     let roads = 0, landmarks = 0;
@@ -1240,12 +1480,12 @@ function drawGlyph(ctx: CanvasRenderingContext2D, shape: GlyphShape, x: number, 
   ctx.fill();
 }
 
-/** Short label for the current node: its id and the value the event carries. */
+/** Value carried by the event that made the node current (cost in s, hop / discovery number, component id). */
 function labelFor(e: TraceModel["response"]["events"][number] | undefined): string {
   if (!e) return "";
   switch (e[0]) {
-    case "pop": case "settle": case "push": return `${e[1]} · ${Number.isInteger(e[2]) ? e[2] : e[2].toFixed(1)}`;
-    case "comp": return `${e[2]} · ${e[1]}`;
+    case "pop": case "settle": case "push": return Number.isInteger(e[2]) ? String(e[2]) : `${e[2].toFixed(1)} s`;
+    case "comp": return e[1];
     default: return "";
   }
 }

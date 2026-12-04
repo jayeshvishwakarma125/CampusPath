@@ -20,8 +20,8 @@ export interface BaseOptions {
   /** Category-tinted building groups (precomputed colours). */
   tints: BuildingTint[];
   showClosed: boolean;
-  /** 0..1 wash of the base towards the ground (Algorithm Lab). */
-  dim?: number;
+  /** Buildings as filled footprints (default) or outlines only (Algorithm Lab option). Never dimmed. */
+  buildings?: "solid" | "outline";
   theme: "dark" | "light";
 }
 
@@ -45,20 +45,22 @@ export function drawBase(ctx: CanvasRenderingContext2D, cam: BaseCamera, pal: Ma
   ctx.fillStyle = pal.water;
   ctx.fill(world.waterLayer, "evenodd");
 
-  // building shadow: a constant 2 × 3 px screen offset (decorative)
-  const sh = Math.min(1, Math.max(0.35, s / 1.2));
-  world2screen(2 * sh, 3 * sh);
-  ctx.fillStyle = pal.shadow;
-  ctx.fill(world.buildingLayer, "evenodd");
-  world2screen();
-
-  ctx.fillStyle = pal.buildingFill;
-  ctx.fill(world.buildingLayer, "evenodd");
-  for (const t of o.tints) {
-    ctx.fillStyle = t.color;
-    ctx.fill(t.path, "evenodd");
+  const solid = o.buildings !== "outline";
+  if (solid) {
+    // building shadow: a constant 2 × 3 px screen offset (decorative)
+    const sh = Math.min(1, Math.max(0.35, s / 1.2));
+    world2screen(2 * sh, 3 * sh);
+    ctx.fillStyle = pal.shadow;
+    ctx.fill(world.buildingLayer, "evenodd");
+    world2screen();
+    ctx.fillStyle = pal.buildingFill;
+    ctx.fill(world.buildingLayer, "evenodd");
+    for (const t of o.tints) {
+      ctx.fillStyle = t.color;
+      ctx.fill(t.path, "evenodd");
+    }
   }
-  if (s >= 0.3) {
+  if (solid && s >= 0.3) {
     // north-west highlight: the edge stroked 0.8 px up-left, then the real 1 px edge on top
     world2screen(-0.8, -0.8);
     ctx.strokeStyle = pal.edgeHighlight;
@@ -67,8 +69,9 @@ export function drawBase(ctx: CanvasRenderingContext2D, cam: BaseCamera, pal: Ma
     world2screen();
   }
   ctx.strokeStyle = pal.buildingEdge;
-  ctx.lineWidth = px(s < 0.3 ? 0.6 : 1);
-  ctx.globalAlpha = s < 0.3 ? 0.7 : 1;
+  // outline mode: footprints stay visible as 1.5 px edges (0.9 px when zoomed far out)
+  ctx.lineWidth = px(solid ? (s < 0.3 ? 0.6 : 1) : s < 0.3 ? 0.9 : 1.5);
+  ctx.globalAlpha = solid && s < 0.3 ? 0.7 : 1;
   ctx.stroke(world.buildingLayer);
   ctx.globalAlpha = 1;
 
@@ -111,14 +114,6 @@ export function drawBase(ctx: CanvasRenderingContext2D, cam: BaseCamera, pal: Ma
   }
   ctx.setLineDash([]);
   ctx.lineCap = "round";
-
-  if (o.dim && o.dim > 0) {
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = Math.min(0.95, o.dim);
-    ctx.fillStyle = pal.ground;
-    ctx.fillRect(0, 0, Math.ceil(o.width * dpr), Math.ceil(o.height * dpr));
-    ctx.globalAlpha = 1;
-  }
 }
 
 /** sRGB mix of two #RRGGBB colours (t = share of b). */

@@ -17,6 +17,7 @@ import ScaleBar from "../workspace/ScaleBar";
 import type { Rect } from "../map/fit";
 import { groupSteps, routeDiff, routeKey } from "../workspace/logic";
 import { endpointRequest, type Endpoint, type RouteState, type WorkspaceMode } from "../workspace/types";
+import { labEndpoints } from "../lab/labLogic";
 import { usePrefersReducedMotion } from "../design/motion";
 import { toggleTheme, useTheme } from "../design/theme";
 import type { HandoffMode, MapCamera } from "../transitions/handoff";
@@ -63,6 +64,8 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
   const [sheet, setSheet] = useState<"peek" | "half" | "full">("half");
   const [aboutOpen, setAboutOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  /** The From/To pair of the last successful route (the Lab's fallback when the ticket is incomplete). */
+  const [lastValidPair, setLastValidPair] = useState<{ from: Endpoint; to: Endpoint } | null>(null);
   const reqSeq = useRef(0);
   const lastQuery = useRef<Query | null>(null);
   const lastRoute = useRef<RouteResponse["route"] | null>(null);
@@ -105,7 +108,7 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
         toggleTheme();
         return;
       }
-      if (!typing && !labOpen && view && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (!typing && view && !e.ctrlKey && !e.metaKey && !e.altKey && !(labOpen && e.key.startsWith("Arrow"))) {
         const pan = 120;
         const moves: Record<string, () => void> = {
           "+": () => view.zoomBy(1.6), "=": () => view.zoomBy(1.6), "-": () => view.zoomBy(1 / 1.6), _: () => view.zoomBy(1 / 1.6),
@@ -123,7 +126,6 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
       } else if (e.key === "Escape" && !aboutOpen) {
         if (pickTarget) setPickTarget(null);
         else if (blockMode) setBlockMode(false);
-        else if (!typing && labOpen) setLabOpen(false);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -145,7 +147,7 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
       const canvas = document.querySelector(".ws-map .map-canvas")?.getBoundingClientRect();
       const ox = canvas?.left ?? 0, oy = canvas?.top ?? 0;
       const sel = labOpen
-        ? [".lab:not([hidden]) .lab-top", ".lab:not([hidden]) .lab-ledger", ".lab:not([hidden]) .lab-dock", ".ws-controls"]
+        ? [".lab:not([hidden]) .lab-top", ".lab:not([hidden]) .lab-ledger", ".lab:not([hidden]) .lab-ledger-tab", ".lab:not([hidden]) .lab-dock", ".lab:not([hidden]) .lab-density", ".lab:not([hidden]) .lab-controls"]
         : [".ws-home", ".ws-omni", ".ws-chips", ".ws-controls", ".ws-slot-left .ws-card", ".ws-slot-left .ws-scale", ".ws-slot-right .ws-card", ".ws-sheet.is-sheet"];
       const occ: Rect[] = [];
       for (const q of sel)
@@ -176,7 +178,7 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
       ro.observe(sheetRef.current);
       sheetRef.current.querySelectorAll(".ws-card").forEach((c) => ro.observe(c));
     }
-    document.querySelectorAll(".ws-omni, .ws-chips, .ws-controls, .lab-top, .lab-ledger, .lab-dock").forEach((c) => ro.observe(c));
+    document.querySelectorAll(".ws-omni, .ws-chips, .ws-controls").forEach((c) => ro.observe(c));
     window.addEventListener("resize", update);
     update();
     return () => {
@@ -197,17 +199,44 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
     view.request();
   }, [view, selectedId, categories, showClosed, blocked, mapMode]);
 
+  const labEps = useMemo(() => labEndpoints({ from, to }, lastValidPair), [from, to, lastValidPair]);
+  const labPins = useMemo(() => {
+    const pt = (e: Endpoint | null) => (!e ? undefined : e.kind === "point" ? e.point : locById.get(e.id)?.anchor) as [number, number] | undefined;
+    return { from: pt(labEps.from), to: pt(labEps.to) };
+  }, [labEps, locById]);
   useEffect(() => {
     if (!view) return;
     view.setRoute(labOpen ? null : route.response?.route ?? null, true, labOpen ? null : ghost);
     view.trace = labOpen ? trace?.model ?? null : null;
     view.traceRoute = labOpen ? trace?.route ?? null : null;
-    view.networkDim = labOpen ? 1 : 0;
+    view.labMode = labOpen;
     const pt = (e: Endpoint | null) => (!e ? undefined : e.kind === "point" ? e.point : locById.get(e.id)?.anchor);
-    view.pins = labOpen && trace ? {} : { from: pt(from), to: pt(to) };
+    view.pins = labOpen ? { from: pt(labEps.from), to: pt(labEps.to) } : { from: pt(from), to: pt(to) };
     view.stepFocus = !labOpen && focusStep !== null && steps[focusStep] ? { segments: steps[focusStep].segments } : null;
     view.request();
-  }, [view, labOpen, route.response, ghost, trace, from, to, focusStep, steps, locById]);
+  }, [view, labOpen, route.response, ghost, trace, from, to, focusStep, steps, locById, labEps]);
+
+  // the Lab keeps the workspace camera: saved on entry, restored (around the workspace panels) on exit
+  const savedCam = useRef<MapCamera | null>(null);
+  const wasLab = useRef(labOpen);
+  useEffect(() => {
+    if (!view || wasLab.current === labOpen) return;
+    wasLab.current = labOpen;
+    if (labOpen) savedCam.current = { ...view.cam };
+    else {
+      view.buildingStyle = "solid";
+      view.diff = null;
+      if (savedCam.current) view.flyTo(savedCam.current, true, 300);
+    }
+  }, [view, labOpen]);
+  const labFit = useCallback(
+    (b: [number, number, number, number], dur = 480) => {
+      if (!view) return;
+      measureOccluders();
+      view.fitBounds(b, true, 0, 12, dur);
+    },
+    [view, measureOccluders],
+  );
 
   // ---------- selection ----------
   const flyToLocation = useCallback(
@@ -277,6 +306,7 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
         const res = await api.route(req);
         if (seq !== reqSeq.current) return;
         lastQuery.current = query;
+        setLastValidPair({ from: query.from, to: query.to });
         const diff = previous ? routeDiff(previous, res.route) : null;
         setGhost(previous && diff?.changed ? previous : null);
         lastRoute.current = res.route;
@@ -342,7 +372,8 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
   };
 
   const callbacks = {
-    onSelectLocation: (id: string | null) => select(id, false),
+    // in the Lab a map click never leaves the Lab (selection belongs to the workspace)
+    onSelectLocation: (id: string | null) => { if (!labOpenRef.current) select(id, false); },
     onPick: (m: "from" | "to", p: Point) => {
       (m === "from" ? setFrom : setTo)({ kind: "point", point: p });
       setPickTarget(null);
@@ -452,10 +483,14 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
       world={world}
       view={view}
       active={labOpen}
-      from={from}
-      to={to}
+      from={labEps.from}
+      to={labEps.to}
+      endpointSource={labEps.source}
+      pins={labPins}
       blockedEdgeIds={blockedEdgeIds}
       onTrace={setTrace}
+      fit={labFit}
+      measure={measureOccluders}
       onNeedEndpoints={() => {
         setLabOpen(false);
         openTicket();
@@ -515,7 +550,7 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
         </motion.div>
       </header>
 
-      <motion.nav
+      {!labOpen && <motion.nav
         className="ws-controls"
         aria-label="Map controls"
         initial={reducedMotion ? false : { opacity: 0, x: 8 }}
@@ -533,7 +568,7 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
         }, blockMode, "danger")}
         {ctl("lab", "Algorithm Lab", () => setLabOpen((v) => !v), labOpen)}
         {ctl("info", "About & credits", () => setAboutOpen(true))}
-      </motion.nav>
+      </motion.nav>}
 
       {/* desktop: floating panels; phone: one three-snap sheet */}
       <div className={`ws-sheet sheet-${sheet}${isPhone ? " is-sheet" : ""}`} ref={sheetRef}>

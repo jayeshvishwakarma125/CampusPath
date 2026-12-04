@@ -45,6 +45,20 @@ export class TraceModel {
   readonly backtrackAt: Int32Array;
   /** Components: node count per component id (from the comp events). */
   readonly componentCounts = new Map<string, number>();
+  /** Node id → node index. */
+  readonly nodeIndex: Map<NodeId, number>;
+  /** Per examine event: index of its "from" node (colour key of the examined edge). */
+  readonly examFrom: Int32Array;
+  /**
+   * Per node: world edge index of the edge that finalised it (-1 when none): Dijkstra / A* the last relaxing edge
+   * before its settle, BFS the examined edge before its first enqueue, DFS the examined edge before the push that
+   * was settled. These are real graph edges named by the events themselves.
+   */
+  readonly treeEdge: Int32Array;
+  /** Node indices of finalised nodes in order of their finalising event. */
+  readonly doneOrder: Int32Array;
+  /** Component with the most nodes (the "main" one). */
+  mainComponent: string | null = null;
 
   constructor(response: TraceResponse, world: EdgeIndexSource) {
     this.response = response;
@@ -52,6 +66,7 @@ export class TraceModel {
     this.algorithm = response.algorithm;
     this.length = ev.length;
     const index = new Map<NodeId, number>();
+    this.nodeIndex = index;
     const xs: number[] = [], zs: number[] = [];
     const nodeIdx = (id: NodeId) => {
       let i = index.get(id);
@@ -83,7 +98,9 @@ export class TraceModel {
     this.colorKey = new Int32Array(n).fill(-1);
     this.currentAt = new Int32Array(ev.length).fill(-1);
     this.levelAt = new Int32Array(ev.length);
-    const exE: number[] = [], exT: number[] = [];
+    const exE: number[] = [], exT: number[] = [], exF: number[] = [];
+    const treeEdge = new Int32Array(n).fill(-1), lastRelax = new Int32Array(n).fill(-1), pushEdge = new Int32Array(n).fill(-1);
+    let lastExEdge = -1;
     const dfsParent = new Int32Array(n).fill(-1), pushParent = new Int32Array(n).fill(-1);
     const btN: number[] = [], btK: number[] = [];
     let lastExFrom = -1, prevSettled = -1;
@@ -98,6 +115,8 @@ export class TraceModel {
           const i = index.get(e[1])!;
           if (this.pushAt[i] === NEVER) this.pushAt[i] = k;
           pushParent[i] = lastExFrom;
+          if (alg === "bfs" && this.pushAt[i] === k && treeEdge[i] < 0) treeEdge[i] = lastExEdge;
+          pushEdge[i] = lastExEdge;
           if (alg === "bfs" || alg === "dfs") {
             if (this.colorKey[i] < 0) this.colorKey[i] = Math.round(e[2]);
           }
@@ -114,6 +133,8 @@ export class TraceModel {
           this.currentAt[k] = i;
           if (this.doneAt[i] === NEVER) {
             this.doneAt[i] = k;
+            if (alg === "dijkstra" || alg === "astar") treeEdge[i] = lastRelax[i];
+            else if (alg === "dfs") treeEdge[i] = pushEdge[i];
             if (alg === "dfs") {
               const parent = pushParent[i];
               dfsParent[i] = parent;
@@ -128,8 +149,15 @@ export class TraceModel {
         case "examine": {
           lastExFrom = index.get(e[2]) ?? -1;
           const ei = world.edgeIndex.get(e[1]);
+          lastExEdge = ei ?? -1;
           if (ei === undefined) unknown++;
-          else { exE.push(ei); exT.push(k); }
+          else { exE.push(ei); exT.push(k); exF.push(lastExFrom); }
+          break;
+        }
+        case "relax": {
+          const ei = world.edgeIndex.get(e[1]);
+          const i = index.get(e[2]);
+          if (ei !== undefined && i !== undefined) lastRelax[i] = ei;
           break;
         }
         case "level": level = e[1]; break;
@@ -161,6 +189,8 @@ export class TraceModel {
     this.maxColorKey = maxKey;
     this.examEdge = Int32Array.from(exE);
     this.examAt = Int32Array.from(exT);
+    this.examFrom = Int32Array.from(exF);
+    this.treeEdge = treeEdge;
     this.pathAt = pathAt;
     this.pathPoints = pathPoints;
     this.unknownEdges = unknown;
@@ -173,6 +203,9 @@ export class TraceModel {
     this.settleRank = new Int32Array(n).fill(-1);
     order.forEach((i, r) => (this.settleRank[i] = r));
     this.doneCount = order.length;
+    this.doneOrder = Int32Array.from(order);
+    let best = -1;
+    for (const [id, c] of this.componentCounts) if (c > best) { best = c; this.mainComponent = id; }
   }
 
   /** Index of the event that made the current node current (≤ pos − 1), or -1. */

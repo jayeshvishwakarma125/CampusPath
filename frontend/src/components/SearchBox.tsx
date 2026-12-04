@@ -46,10 +46,24 @@ export default function SearchBox({ placeholder, label, value, onSelect, onClear
   const listId = useId();
   const wrap = useRef<HTMLDivElement>(null);
   const editing = useRef(false);
+  const valueRef = useRef(value);
 
+  // R2 (A1): the field always shows the endpoint that is actually set. An external change (map pick, swap,
+  // "Start here", clear) replaces typed text even mid-edit; before, typed-but-unchosen text stayed on screen
+  // while the real endpoint was a map point, so the ticket and the Lab disagreed.
   useEffect(() => {
-    if (!editing.current) setQ(value ?? "");
+    if (value === valueRef.current) return;
+    valueRef.current = value;
+    editing.current = false;
+    setQ(value ?? "");
+    setOpen(false);
   }, [value]);
+  /** Leaving a controlled field without choosing a result restores the real endpoint's label. */
+  const revert = () => {
+    if (valueRef.current === undefined || !editing.current) return;
+    editing.current = false;
+    setQ(valueRef.current ?? "");
+  };
 
   useEffect(() => {
     const query = dq.trim();
@@ -76,7 +90,10 @@ export default function SearchBox({ placeholder, label, value, onSelect, onClear
 
   useEffect(() => {
     const f = (e: PointerEvent) => {
-      if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false);
+      if (wrap.current && !wrap.current.contains(e.target as Node)) {
+        setOpen(false);
+        revert();
+      }
     };
     document.addEventListener("pointerdown", f);
     return () => document.removeEventListener("pointerdown", f);
@@ -105,6 +122,7 @@ export default function SearchBox({ placeholder, label, value, onSelect, onClear
       }
     } else if (e.key === "Escape") {
       setOpen(false);
+      revert();
     }
   };
 
@@ -135,6 +153,13 @@ export default function SearchBox({ placeholder, label, value, onSelect, onClear
           if (!e.target.value && onClear) onClear();
         }}
         onFocus={() => setOpen(true)}
+        onBlur={(e) => {
+          // keyboard focus moving elsewhere (Tab): same as clicking outside
+          if (e.relatedTarget && wrap.current && !wrap.current.contains(e.relatedTarget as Node)) {
+            setOpen(false);
+            revert();
+          }
+        }}
         onKeyDown={onKey}
       />
       {hint && !q && <kbd className="omni-hint" aria-hidden="true">{hint}</kbd>}

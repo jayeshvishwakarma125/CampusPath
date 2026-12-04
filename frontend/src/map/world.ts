@@ -1,7 +1,7 @@
 // Indexes the /api/map payload for drawing and hit-testing. No routing or graph logic lives here:
 // it only stores geometry the server sent and answers "what is under the cursor".
 import type { EdgeId, LocationSummary, MapGeometry, NodeId, Point } from "../api";
-import { namedLengths, roadTier } from "./roads.ts";
+import { connectedNamedLengths, roadTier } from "./roads.ts";
 
 export type RoadClass = "major" | "minor" | "foot";
 
@@ -145,11 +145,11 @@ export class World {
       }
       this.edgeGrid.insertBox(i, Math.min(x1, x2), Math.min(z1, z2), Math.max(x1, x2), Math.max(z1, z2));
     });
-    // road hierarchy from real road_type values + named lengths (see roads.ts)
-    const lens = namedLengths(geo.edges.map((e) => ({ name: e[6], length: Math.hypot(e[3] - e[1], e[4] - e[2]) })));
+    // road hierarchy from real road_type values + connected named runs (see roads.ts); the Lab uses the same edgeTier
+    const runs = connectedNamedLengths(geo.edges.map((e) => ({ x1: e[1], z1: e[2], x2: e[3], z2: e[4], type: e[5], name: e[6] })));
     const longest = new Map<string, number>();
     geo.edges.forEach((e, i) => {
-      const tier = roadTier(e[5], e[6], (nm) => lens.get(nm) ?? 0);
+      const tier = roadTier(e[5], e[6], runs[i]);
       this.edgeTier[i] = tier;
       if (e[7]) return;
       const layer = tier === 1 ? this.tierLayers.t1 : tier === 2 ? this.tierLayers.t2 : tier === 3 ? this.tierLayers.t3 : tier === "steps" ? this.tierLayers.steps : this.tierLayers.corridor;

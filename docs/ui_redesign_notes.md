@@ -297,3 +297,70 @@ labels, detail band after selection, hit-testing selects Kelkar (mouse and touch
 fitted route clear of every panel, ticket contents, scale bar, 44 px controls with 8 px gaps, one 36 px chip row summing
 to 375, no overflow, no console errors. Pan probe (SwiftShader): 59 cache blits / 1 rebuild, median frame 16.7 ms. R0
 harness 23/23, `ui_smoke --phase ws` 84/84, API 47/47, contrast 58/58, Python 89 OK.
+
+## R2: Algorithm Lab on the campus map
+
+**Endpoint mismatch (A1), root cause.** The Lab always used the workspace's real `from` / `to` state; the ticket
+*field* was wrong. `SearchBox` only copied its `value` prop into the input while `editing` was false, and `editing`
+stayed true after typing without choosing a suggestion. Typing "Academic Affairs Building" and then picking a point on
+the map set `from = { kind: "point", point: (-825, -91) }`, but the field kept the typed text, so the ticket read
+"Academic Affairs Building" while the route and the Lab used the map point. Reproduced in Chrome (field "Academic
+Affairs Building", Lab "Map point (-929, 260)"). Fix: any external `value` change replaces typed text; leaving a
+controlled field (outside click, Tab, Esc) without choosing restores the real endpoint's label. The Lab receives
+`labEndpoints({from, to}, lastValidRoutePair)`: the workspace objects themselves (or, if the ticket is incomplete, the
+last pair that produced a route), so its trace requests carry the same `location_id` / `point` as the route request
+(unit test + browser check of the recorded request bodies).
+
+**Shared base, full opacity.** The `dim` wash is gone from `drawBase` and `networkDim` from `MapView`; the Lab draws
+the same cached base as the workspace (buildings, tiers, green, water) plus place and road labels (category markers
+hidden). New `buildings: "solid" | "outline"` option (Lab overflow menu, default solid). The Lab may zoom out to 0.5 ×
+the whole-data fit (the workspace keeps 0.8 × the campus core) so BFS / DFS / Components networks fit.
+
+**Trace rendering.** Every stroke is a real graph edge from `/api/map` (`edgeXY` by edge id; examined / relaxed ids
+checked against `/api/map` in the browser, 0 unknown). Examined edges at 50% and finalised tree edges (Dijkstra / A*:
+last relaxing edge before the settle; BFS: the edge before the first enqueue; DFS: the edge before the settled push) at
+100%, width = the road's own tier width × 1.15 (same `world.edgeTier` as the workspace). They go to an offscreen trace
+layer that is painted incrementally (only events since the last frame), scaled during gestures and rebuilt when the
+camera settles. Six-stop OKLCH ramp (hues 262 → 300 → 335 → 15 → 40 → 75, C 0.16): dark L 0.55 → 0.85; light ends at
+0.45 but starts at **0.61, not 0.75**, because 0.75 is ≈ 1.9:1 on the light ground (each stop ≥ 3:1; amber chroma
+reduced to 0.094–0.128 where sRGB cannot reach 0.16). The ramp spans what is finalised *so far* (normaliser quantised
+×1.08), so mid-run screenshots show the whole progression. Frontier: lime 6 px rings at ≥ 0.9 px/m, below that only
+the current expansion's pushes; settled discs only at ≥ 0.9 px/m (2–5 px); current node 9 px with its real road or
+nearest place name; examined edges flash paper for 120 ms (never with reduced motion); final route = the engine's
+route geometry, lime core + theme casing, endpoint buildings outlined 2 px lime once reached. Components: Okabe–Ito
+for non-main components (edges whose two ends share the label), main component neutral. DFS backtrack ticks.
+
+**X shapes / long stroke (investigated).** Graph edges in this data are straight segments (`edges.json` length =
+chord). The long straight lower-left strokes are real long edges, e.g. `e_1102_10` (540 m residential) and the
+`e_266_*` tertiary road; they follow the drawn road. All 4,785 DFS tree links and every final-path pair are real
+edges, and the 79 edge pairs that cross without a shared node are level-separated footways at z ≥ 40 (none in the
+top-left). The X-like marks in the old Lab came from rendering: parent → child chords, backtrack squares and frontier
+rings drawn over a 88%-dimmed base. The new renderer draws edges only along `edgeXY` and replaces squares with ticks.
+Data note: `e_1102_23` and `e_587_33` share identical geometry (two source ways).
+
+**Layout (A3).** Bar: Exit · segmented control (Dijkstra, A*, BFS, DFS, Components, Compare) · From → To chips ·
+`?` hotkeys · `⋯` (buildings, BFS hop limit). No Run button: entering, switching algorithm or changing inputs requests a
+fresh trace at event 0, paused. 72 px dock (reset, back, 44 px lime play, forward, speed 1×/4×/16×/64×/256× of 60 ev/s,
+scrubber with neutral 60% progress and a lime thumb, event count), 12 px density strip above it (≤ 200 bins, ink at 40%;
+counts finalising events per slice, because plain event counts are constant per slice and drew a solid block). 320 px
+ledger (2 × 2 tiles, events / heap pushes, legend, aria-live caption when paused), collapsed by default below 1280 px;
+toggling refits in 300 ms. Controls (zoom, fit, theme) 12 px left of the ledger or 16 px from the edge, above the
+strip (32 px above the dock, since the strip occupies the 16 px band). Phones: algorithm sheet, two-row dock,
+ledger sheet with a 64 px peek. Camera saved on entry, restored on exit.
+
+**Road-tier audit.** R1 summed lengths per name. R2 identifies long named roads by connected geometry (union–find over
+same-name vehicular edges sharing end points). Result on the real data: identical classification (0 of 5,604 edges
+differ, 389 tier-1); 6th Avenue, IIT Kanpur Main Road and 4th Avenue are each one connected run; no same-name
+vehicular neighbours differ in tier; deterministic under input reordering. The workspace and the Lab both read
+`world.edgeTier`.
+
+**Checks.** Unit 51/51 (endpoint consistency, reducer, captions, density, compare sync and verdict, ramp, difference
+view, tier audit). Browser harness 140/140 at 1440×900, 1024×768 and 390×844 in both themes (budgets at 1440: open
+23.9%, collapsed 12.8%; 1024 with the ledger opened 34.0%, default collapsed 15.8%; phone map 71.6% of the height, no
+overflow). R0 harness 23/23, R1 harness 78/78, API 47/47, contrast 58/58, Python 89. `ui_smoke.mjs` (unchanged, out of
+scope): 34 passed, then stops at its "Run Dijkstra" button, which R2 removes by design. Playback probe (SwiftShader):
+Dijkstra 16× median frame 6.9 ms / p95 7.4; DFS 256× with a pan 7.0 / 13.8 (208 cached blits); full DFS repaint
+(26,176 events) 14.6 ms.
+
+**Outstanding for R4.** Workspace mobile controls: zoom buttons and two other controls are hidden on phones (only 6 of
+8 controls show); not complete. The full `ui_smoke.mjs` run needs updating for the R0 calm tier and the R2 Lab.

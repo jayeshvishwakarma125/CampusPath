@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { casingPx, namedLengths, NAMED_MAJOR_MIN_M, roadTier, roadWidthPx } from "./roads.ts";
+import { casingPx, connectedNamedLengths, namedLengths, NAMED_MAJOR_MIN_M, roadTier, roadWidthPx } from "./roads.ts";
 import { categoryCounts, labelPriority, placeLabels, scaleBarLength, zoomBand } from "./labels.ts";
 import { fitBounds, type Rect } from "./fit.ts";
 import { MAP_PALETTES } from "../design/mapPalette.ts";
@@ -10,7 +10,10 @@ const root = new URL("../../../", import.meta.url);
 const geo = JSON.parse(readFileSync(new URL("data/processed/map_geometry.json", root), "utf8"));
 const locs = JSON.parse(readFileSync(new URL("data/processed/locations.json", root), "utf8")).locations;
 const lens = namedLengths(geo.edges.map((e: unknown[]) => ({ name: e[6] as string | null, length: Math.hypot((e[3] as number) - (e[1] as number), (e[4] as number) - (e[2] as number)) })));
-const tierOf = (e: unknown[]) => roadTier(e[5] as string, e[6] as string | null, (n) => lens.get(n) ?? 0);
+const tierEdges = geo.edges.map((e: unknown[]) => ({ x1: e[1] as number, z1: e[2] as number, x2: e[3] as number, z2: e[4] as number, type: e[5] as string, name: e[6] as string | null }));
+const runs = connectedNamedLengths(tierEdges);
+const tierAt = geo.edges.map((e: unknown[], i: number) => roadTier(e[5] as string, e[6] as string | null, runs[i]));
+const tierOf = (e: unknown[]) => tierAt[geo.edges.indexOf(e)];
 
 test("road tier mapping uses only real road types and named lengths", () => {
   const counts = new Map<string, number>();
@@ -26,9 +29,41 @@ test("road tier mapping uses only real road types and named lengths", () => {
   assert.equal(counts.get("1"), 269 + promotedVehicular);
   assert.equal(counts.get("2"), geo.edges.length - counts.get("1")! - counts.get("3")! - 35 - 52);
   // a footway never becomes tier 1, even when its name is long (IITK Academic Area Corridors is a footway)
-  assert.equal(roadTier("footway", "IITK Academic Area Corridors", () => 5000), 3);
-  assert.equal(roadTier("residential", "Lane 12", () => 282), 2);
-  assert.equal(roadTier("trunk", null, () => 0), 1);
+  assert.equal(roadTier("footway", "IITK Academic Area Corridors", 5000), 3);
+  assert.equal(roadTier("residential", "Lane 12", 282), 2);
+  assert.equal(roadTier("trunk", null, 0), 1);
+});
+
+test("R2 tier audit: connected named runs reproduce the R1 name-sum tiers exactly, and are consistent along each run", () => {
+  // R1 rule (sum per name) vs connected-geometry rule: identical classification for every edge
+  const r1 = geo.edges.map((e: unknown[]) => roadTier(e[5] as string, e[6] as string | null, e[6] ? lens.get(e[6] as string) ?? 0 : 0));
+  const differing = tierAt.filter((t: unknown, i: number) => t !== r1[i]).length;
+  assert.equal(differing, 0);
+  assert.equal(tierAt.filter((t: unknown) => t === 1).length, 389);
+  // each promoted name is a single connected run of the full named vehicular length
+  for (const n of ["6th Avenue", "IIT Kanpur Main Road", "4th Avenue"]) {
+    const idx = tierEdges.map((e: { name: string | null }, i: number) => (e.name === n ? i : -1)).filter((i: number) => i >= 0);
+    const vals = new Set(idx.map((i: number) => Math.round(runs[i])));
+    assert.equal(vals.size, 1, n);
+    assert.ok([...vals][0] >= NAMED_MAJOR_MIN_M, n);
+  }
+  // deterministic: shuffled input order gives the same per-edge result
+  const order = tierEdges.map((_: unknown, i: number) => i).reverse();
+  const shuffled = connectedNamedLengths(order.map((i: number) => tierEdges[i]));
+  order.forEach((i: number, k: number) => assert.ok(Math.abs(shuffled[k] - runs[i]) < 1e-6));
+  // a name split into short disconnected pieces is not promoted, even if its pieces sum past 1 km
+  const pieces = Array.from({ length: 6 }, (_, k) => ({ x1: k * 1000, z1: 0, x2: k * 1000 + 300, z2: 0, type: "residential", name: "Scattered Lane" }));
+  const pr = connectedNamedLengths(pieces);
+  assert.ok(pr.every((v) => Math.abs(v - 300) < 1e-6));
+  assert.equal(roadTier("residential", "Scattered Lane", pr[0]), 2);
+  // same-name vehicular neighbours never differ in tier (consistency across connected segments)
+  const at = new Map<string, number[]>();
+  tierEdges.forEach((e: { x1: number; z1: number; x2: number; z2: number }, i: number) => {
+    for (const k of [`${Math.round(e.x1 * 10)}|${Math.round(e.z1 * 10)}`, `${Math.round(e.x2 * 10)}|${Math.round(e.z2 * 10)}`]) at.set(k, [...(at.get(k) ?? []), i]);
+  });
+  const veh = (i: number) => tierEdges[i].name && !["footway", "cycleway", "path", "steps", "corridor"].includes(tierEdges[i].type);
+  for (const ids of at.values()) for (const a of ids) for (const b of ids)
+    if (a < b && veh(a) && veh(b) && tierEdges[a].name === tierEdges[b].name) assert.equal(tierAt[a], tierAt[b], tierEdges[a].name);
 });
 
 test("road widths are metres → px, clamped; casings are wider", () => {
