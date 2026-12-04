@@ -88,7 +88,7 @@ export default function Landing(p: LandingProps) {
   const hoverRef = useRef<HTMLDivElement>(null);
   const liveRef = useRef<HTMLDivElement>(null);
   const store = useRef({
-    p: 0, ps: 0, az: null as number | null, activeStop: -1, skip: false, hoverCat: -1, pointer: null as null | { x: number; y: number; touch: boolean }, anchors: [0, 0.2, 0.4, 0.6, 0.8, 1],
+    p: 0, ps: 0, az: null as number | null, sv: null as View | null, activeStop: -1, skip: false, hoverCat: -1, pointer: null as null | { x: number; y: number; touch: boolean }, anchors: [0, 0.2, 0.4, 0.6, 0.8, 1],
     override: null as Override | null, lastView: null as View | null, tourView: null as View | null, tourActive: false, views: [] as View[],
   });
   const [leaving, setLeaving] = useState<HandoffMode | "reduced" | null>(null);
@@ -318,6 +318,24 @@ export default function Landing(p: LandingProps) {
         const off = 0.15 * v.span * aspect, ar = (v.azimuth * Math.PI) / 180;
         v = { ...v, target: [v.target[0] - Math.cos(ar) * off, v.target[1] + Math.sin(ar) * off] };
       }
+      // camera inertia (R4): the flown view follows the track through an exponential filter (τ 220 ms) in target,
+      // log-span and angles. On long hops (e.g. a chapter jump from Discover to The Line) the span opens with the
+      // remaining distance, so the camera pulls back and flies over instead of sliding hundreds of metres per frame.
+      // Overrides (descent handoff, arrival, tour) and the calm tier are never filtered: the handoff stays exact.
+      if (!calm && !o0 && !finished && s.sv) {
+        const kf = 1 - Math.exp(-Math.min(100, dt) / 220);
+        const sv = s.sv;
+        const gap = Math.hypot(v.target[0] - sv.target[0], v.target[1] - sv.target[1]);
+        const spanGoal = Math.max(v.span, gap * 1.25);
+        v = {
+          elevation: sv.elevation + (v.elevation - sv.elevation) * kf,
+          azimuth: lerpAngle(sv.azimuth, v.azimuth, kf),
+          span: Math.exp(Math.log(sv.span) + (Math.log(spanGoal) - Math.log(sv.span)) * kf),
+          target: [sv.target[0] + (v.target[0] - sv.target[0]) * kf, sv.target[1] + (v.target[1] - sv.target[1]) * kf],
+          at: v.at,
+        };
+      }
+      s.sv = v;
       s.lastView = v;
       scene.setView(v);
       if (canvasRef.current) canvasRef.current.dataset.view = `${v.elevation.toFixed(1)},${v.azimuth.toFixed(1)},${v.span.toFixed(0)},${v.target[0].toFixed(0)},${v.target[1].toFixed(0)}`;
@@ -563,6 +581,8 @@ export default function Landing(p: LandingProps) {
           <button
             key={c}
             className={"ln-index-item" + (chapter === i + 1 ? " on" : "")}
+            aria-current={chapter === i + 1 ? "step" : undefined}
+            aria-label={`Chapter ${i + 1}: ${c}`}
             onClick={() => scroller.current?.querySelectorAll<HTMLElement>("[data-chapter]")[i + 1]?.scrollIntoView({ behavior: reduced ? "auto" : "smooth" })}
           >
             <span className="t-num">{String(i + 1).padStart(2, "0")}</span>

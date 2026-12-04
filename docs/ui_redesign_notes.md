@@ -364,3 +364,105 @@ Dijkstra 16× median frame 6.9 ms / p95 7.4; DFS 256× with a pan 7.0 / 13.8 (20
 
 **Outstanding for R4.** Workspace mobile controls: zoom buttons and two other controls are hidden on phones (only 6 of
 8 controls show); not complete. The full `ui_smoke.mjs` run needs updating for the R0 calm tier and the R2 Lab.
+
+## R3: landing scene and camera (`1f89052`)
+
+**Scene** (`landing/scene.ts`, still plain three.js in the lazy `Landing` chunk). Real footprints and the same heights
+as before (verified floors where recorded, one neutral height otherwise). Walls are shaded by their outward normal
+against one sun direction (north-west), roofs are lit and lightly tinted by the building's category (only when the
+building links to a location), and every building gets a contact footprint plus a plan-view drop shadow (south-east,
+0.9 × height). The ground carries the dataset's real areas (green, water, other). Roads are ribbons at the R1 tier
+widths in metres (7 / 4.5 / 2 m) with a minimum screen width, and distance fog adds depth. No shadow maps, bloom or
+particles. The landing stays dark.
+
+**Camera** (`landing/views.ts`, `Landing.tsx`). Six chapter keyframes (Open 64°/−32° establishing oblique, Place
+40°/−14°, Discover, The Line, The Lab 58°/−20° over the Dijkstra trace, Close 90° top-down) expanded into the flown
+track: Discover visits each accepted stop (highlighted building, emphasised label), The Line starts at the route start,
+the Lab holds a slow orbit. Scroll is smoothed (τ 280 ms) and each segment uses a symmetric ease. On desktop the
+compositions are framed to the right of the chapter cards. The last view is unchanged, so the geometric handoff is
+exact.
+
+**Route and algorithms.** The Line draws the engine's route geometry as a lime ribbon with a dark casing. The camera
+follows the drawing head, turned towards the direction of travel but held within ±40° of the chapter azimuth. The Lab
+chapter draws the engine's Dijkstra and A* traces along real edges (`/api/map` edge ids), with Dijkstra in the
+Algorithm Lab ramp by settle order (normalised by the nodes settled so far) and A* in paper on top; the base is not
+dimmed.
+
+## R4: integration, mobile, accessibility
+
+**Architecture (final).** Landing: lazy chunk with its own WebGL scene and three tiers. Full = reveal plus scroll
+choreography; calm (reduced motion) = the same 3D scene with no reveal or camera flight and CTAs live at once; poster =
+2D fallback, used only without WebGL or after a scene failure. Workspace: Canvas 2D `MapView` with the shared
+`drawBase` (R1). Lab: the same canvas at full base opacity with an incremental trace layer (R2). The 3D → 2D handoff is
+geometric when the measured alignment error is below the threshold, otherwise a crossfade (calm: always crossfade).
+
+**Mobile controls.** Phones (≤ 760 px) show one right-aligned row of five 44 × 44 px buttons under the category chips:
+Zoom out, Zoom in, Fit campus, Algorithm Lab, More. More opens a labelled menu with 44 px rows: Light theme (toggle),
+Show closed roads (toggle), Block mode (toggle), About & credits. The menu closes on selection, Esc (focus returns to
+More) or an outside tap. Checked at 390 × 844 and 320 × 640 in both themes: all targets 44 px, one row on screen, no
+horizontal overflow. Desktop keeps the eight-button column. Lab phone targets (Exit, algorithm, chips, `?`, `⋯`,
+transport, speed, map controls) were raised to 44 px; the phone dock is 112 px in two rows. At ≤ 360 px the From / To
+chips keep 44 px and the keyboard-shortcut list moves from "?" into the `⋯` menu (no Lab control under 44 px and no
+overflow at 320 × 640 or 390 × 844).
+
+**Accessibility.** Theme toggles (workspace, phone menu, Lab) now have a stable name, "Light theme", with
+`aria-pressed` for the state (before, a pressed button named "Switch to dark theme" contradicted itself). Landing chapter
+index buttons carry `aria-current="step"` and a chapter name; category legend items get a visible focus outline. Already
+in place and re-checked: native range scrubber with `aria-valuetext`, `aria-expanded` on Lab popovers and the More
+menu, `aria-pressed` on chips and toggles, tour dots with `aria-current`, Esc closes popovers / sheets before exiting,
+no hover-only actions (category highlight also on focus).
+
+**R3 follow-ups.** The Discover → Line step (566 px per 120 ms sample) was a real discontinuity, not a sampling effect:
+recorded every frame, a chapter jump moved the camera 1,015 px in one frame with single-frame spikes, because the
+smoothed scroll swept through all six tight stop views in a few hundred ms. Fix: camera inertia on the flown view
+(exponential filter, τ 220 ms, in target, log-span and angles), with the span opening with the remaining distance on
+long hops (the camera pulls back and flies over). Measured per frame after the fix: chapter jump max 117–123 px/frame
+and 2.2–3.1° turn; last stop → route start 80 px/frame; reference Place → Discover 6 px/frame. The remaining flagged
+"spikes" are 2.7 px steps from the diagnostic rounding the target to whole metres. Overrides (descent handoff, arrival,
+tour) and the calm tier are not filtered.
+
+A one-time stall of 300–390 ms at scroll ≈ 0.67 remains on the first pass in headless Chrome (none on a second pass).
+A Chrome trace attributes it to the GPU process rasterising page tiles as the Lab chapter's content first comes into
+view (`RasterDecoderImpl::DoEndRasterCHROMIUM::Flush`, 320 ms), not to WebGL, the camera or the scene code; with
+SwiftShader that raster runs in software on the same GPU thread. Disabling the cards' backdrop blur and two warm-up
+renders of the trace meshes did not change it, so neither was kept. Its size on a hardware GPU is unverified.
+
+**Other R3 checks.** Tab hidden for real (second tab brought to front): `document.hidden` true, loop paused, 0 frames
+in 1 s; back in front: running, 61 frames in 1 s. Handoff: geometric in full mode at 1440 × 900 (max alignment error
+4.7e-13 px over 822 points) and 390 × 844 (3.5e-13 px over 862 points); calm: crossfade. No WebGL
+(`--disable-3d-apis`): poster tier, reason `no-webgl`, enters the workspace with a crossfade, no errors.
+`data-webgl-live` returns to 0 after every handoff (5× enter / leave in the smoke test).
+
+**`scripts/ui_smoke.mjs` (updated in R4).** Obsolete assertions replaced, coverage kept or added. Reduced motion now
+asserts the calm 3D tier (WebGL scene, CTAs live at once); a second browser without WebGL asserts the poster tier and
+its crossfade into the workspace; the reduced-motion tour runs over the calm scene. Lab: no Run button; native slider
+semantics; each algorithm opens a fresh trace at event 0, paused; play / pause / step / scrub / reset, captions,
+stats, components legend; keyboard; density strip ≤ 200 bins; Compare inside the algorithm control with two canvases,
+verdict, sync by finish and the difference view; Esc exits with From / To kept. Reduced-motion Lab: 1× speed, BFS and
+DFS open paused at event 0. Phone: zoom in / out, fit, Lab and More as 44 px targets, zoom works, the menu's four
+items, Esc closes it. The About check now exits the Lab first (the Lab replaces the workspace controls since R2).
+
+**Bundle sizes (R4 final build, raw / gzip -9).**
+
+| File | Raw | Gzip |
+|---|---|---|
+| `index` JS (workspace, Lab, app) | 385,049 B | 125,509 B |
+| `Landing` JS (lazy; the only chunk with three.js) | 579,907 B | 150,055 B |
+| `index` CSS | 53,461 B | 12,934 B |
+| `Landing` CSS | 9,442 B | 2,654 B |
+| `landing_scene.json` (fetched by the 3D landing only) | 120,487 B | 26,315 B |
+| Fonts (16 woff2 + 4 woff, already compressed) | 432,032 B | n/a |
+
+**Final checks (R4).** `npm test` (frontend; `node --test "src/**/*.test.ts"`) 51/51. `npm run build` OK. Python:
+`python -m pytest -q tests` 89 passed (`python -m unittest discover` at the repository root collects 0 tests because
+`tests/` is laid out for pytest). `node scripts/ui_smoke.mjs` 122 passed, 0 failed, no console errors.
+`node scripts/api_ui_calls.mjs` 47/47. `node scripts/check_contrast.mjs` 58/58. Browser harnesses: R2 Lab 140/140, then
+139/140 after the last Lab CSS change (the one failure, "→ steps one event" 59 → 61, read the position before the
+pause had taken effect; rechecked with a 200 ms settle: 12/12 steps exactly +1 / −1) at 1440 × 900, 1024 × 768 and
+390 × 844 in both themes, R1 map 78/78, R0 23/23, phone controls 32/32 (390 × 844 and
+320 × 640, both themes), landing captures at 1440 × 900 and 390 × 844 (full) and 1440 × 900 (calm): distinct
+compositions, handoff, context release and no console errors all pass; the desktop 120 ms-sampled Line continuity
+check fails on the one-time raster stall described above (max 310 px against a 178 px median).
+
+**Known limitations.** Frame rates and the raster stall are measured with software rendering only. The landing remains
+dark-only by design. On phones the landing chapter cards cover much of the scene.

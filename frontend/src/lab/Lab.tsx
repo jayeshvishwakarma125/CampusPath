@@ -549,7 +549,7 @@ export default function Lab({ world, view, active, from, to, endpointSource, blo
           {chip("B", to, meta.needs === "both")}
         </div>
         <div className="lab-top-end">
-          <button className="lab-mini" aria-label="Keyboard shortcuts" aria-expanded={pop === "help"} onClick={() => setPop(pop === "help" ? null : "help")}><Icon name="help" size={18} /></button>
+          <button className="lab-mini lab-help" aria-label="Keyboard shortcuts" aria-expanded={pop === "help"} onClick={() => setPop(pop === "help" ? null : "help")}><Icon name="help" size={18} /></button>
           <button className="lab-mini" aria-label="More options" aria-expanded={pop === "menu"} onClick={() => setPop(pop === "menu" ? null : "menu")}><Icon name="more" size={18} /></button>
           {pop === "help" && (
             <div className="lab-pop lab-pop-top" role="dialog" aria-label="Keyboard shortcuts">
@@ -566,6 +566,8 @@ export default function Lab({ world, view, active, from, to, endpointSource, blo
                   ))}
                 </div>
               </div>
+              {/* very narrow screens: the shortcut list lives here instead of behind "?" (R4) */}
+              <dl className="lab-keys lab-menu-keys" aria-label="Keyboard shortcuts">{HOTKEYS.map(([k, v]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{v}</dd></div>)}</dl>
               {algo === "bfs" && (
                 <label className="lab-menu-row">Hop limit
                   <input className="input" type="number" min={1} max={500} value={maxHops} onChange={(e) => setMaxHops(Math.max(1, Math.min(500, Number(e.target.value) || 1)))} />
@@ -618,7 +620,7 @@ export default function Lab({ world, view, active, from, to, endpointSource, blo
         <button className="ws-ctl" aria-label="Zoom in" title="Zoom in (+)" onClick={() => view?.zoomBy(1.6)}><Icon name="plus" size={18} /></button>
         <button className="ws-ctl" aria-label="Zoom out" title="Zoom out (−)" onClick={() => view?.zoomBy(1 / 1.6)}><Icon name="minus" size={18} /></button>
         <button className="ws-ctl" aria-label="Fit the network" title="Fit the network" onClick={() => bboxRef.current && fit(bboxRef.current)}><Icon name="fit" size={18} /></button>
-        <button className="ws-ctl theme" aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} title="Theme (T)" onClick={toggleTheme}><Icon name={theme === "dark" ? "sun" : "moon"} size={18} /></button>
+        <button className="ws-ctl theme" aria-label="Light theme" aria-pressed={theme === "light"} title="Light theme (T)" onClick={toggleTheme}><Icon name={theme === "dark" ? "sun" : "moon"} size={18} /></button>
       </nav>
 
       <footer className="lab-dock ws-card" aria-label="Timeline">

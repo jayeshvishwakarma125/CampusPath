@@ -333,17 +333,24 @@ async function phaseLab(reduced) {
   await clickSel(`.ws-ctl[aria-label="Algorithm Lab"]`);
   await waitFor(`document.querySelector(".ws")?.dataset.mode === "lab" && !${labSel}.hidden`);
   const L = labSel;
-  const scrub = () => evaluate(`Number(${L}.querySelector(".scrubber").value)`);
+  const scrub = () => evaluate(`Number(${L}.querySelector(".lab-scrubber").value)`);
   const pressLab = (label) => clickSel(`[data-panel=lab] [aria-label="${label}"]`);
+  const pick = (label) => evaluate(`(() => { const b = [...${L}.querySelectorAll(".lab-algos [role=radio]")].find(x => x.textContent.trim() === ${js(label)}); if (!b) return false; b.click(); return true; })()`);
+  const setScrub = (v) => evaluate(`(() => { const s = ${L}.querySelector(".lab-scrubber"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(s, String(${v})); s.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
+  check("Lab: no separate Run button (traces are requested on entry and on algorithm change)", !(await evaluate(`[...${L}.querySelectorAll("button")].some(b => /^Run /.test(b.textContent.trim()))`)));
+  check("Lab: scrubber is a native slider with a readable value", await evaluate(`(() => { const s = ${L}.querySelector(".lab-scrubber"); return s.type === "range" && !!s.getAttribute("aria-label") && s.hasAttribute("aria-valuetext"); })()`));
   for (const [label, expected] of [["Dijkstra", "dijkstra"], ["A*", "astar"], ["BFS", "bfs"], ["DFS", "dfs"], ["Components", "components"]]) {
-    await clickButton(label, `${L}.querySelector(".lab-algos")`);
-    const runLabel = `Run ${label}`;
-    await waitFor(`[...${L}.querySelectorAll("button")].some(b => b.textContent === ${js(runLabel)})`);
-    if (await evaluate(`[...${L}.querySelectorAll("button")].find(b => b.textContent === ${js(runLabel)}).disabled`)) { check(`${label}: run available`, false, "button disabled"); continue; }
-    await clickButton(runLabel, L);
-    await waitFor(`!/Running engine/.test(${L}.textContent) && Number(${L}.querySelector(".scrubber").max) > 0 && /engine statistics/.test(${L}.textContent)`, 15000, label + " trace");
-    const total = await evaluate(`Number(${L}.querySelector(".scrubber").max)`);
-    await sleep(400);
+    if (!(await pick(label))) { check(`${label}: algorithm available`, false); continue; }
+    try {
+      await waitFor(`${L}.dataset.status === "ready" && Number(${L}.querySelector(".lab-scrubber").max) > 0 && !!${L}.querySelector(".lab-tile-k")`, 15000, label + " trace");
+    } catch (e) {
+      // report what the Lab shows (status, alert, chips) before failing
+      throw new Error(e.message + " — Lab: " + (await evaluate(`${L}.dataset.status + " | " + (${L}.querySelector("[role=alert], .lab-note, .lab-prompt")?.textContent ?? "") + " | " + [...${L}.querySelectorAll(".lab-chip-text")].map(c => c.textContent).join(" → ")`)));
+    }
+    const total = await evaluate(`Number(${L}.querySelector(".lab-scrubber").max)`);
+    check(`${label}: fresh trace opens at event 0, paused`, (await scrub()) === 0 && (await evaluate(`${L}.querySelector(".lab-play").getAttribute("aria-label")`)) === "Play", `${await scrub()}/${total}`);
+    await pressLab("Play");
+    await sleep(500);
     const mid = await scrub();
     check(`${label}: playback advances through real events`, mid > 0, `${mid}/${total}`);
     if (await evaluate(`!!document.querySelector('[data-panel=lab] [aria-label="Pause"]')`)) await pressLab("Pause");
@@ -355,15 +362,15 @@ async function phaseLab(reduced) {
     check(`${label}: step back`, (await scrub()) === Math.max(0, p2 - 1), `${p2}→${await scrub()}`);
     const cap = await evaluate(`${L}.querySelector(".lab-caption").textContent`);
     check(`${label}: caption generated from the current event`, /^(Push|Pop|Settle|Visit|Examine|Relax|Reached|Final path|BFS level|Label|Enqueue|Dequeue)/.test(cap), cap);
-    await pressLab("Jump to end");
-    await sleep(150);
+    await setScrub(total);
+    await sleep(200);
     await shot(`desktop-lab-${expected}`);
     const statsText = await evaluate(`${L}.textContent`);
-    check(`${label}: stats from response shown`, /Nodes expanded/.test(statsText) && /Engine runtime/.test(statsText));
+    check(`${label}: stats from response shown`, /Engine runtime/.test(statsText) && /Events returned/.test(statsText));
     if (expected === "components") {
       const apiC = await api("/algorithm/trace", { algorithm: "components", cost_model: "time", use_default_blocked: true, blocked_edge_ids: [], max_events: 50000 });
-      const legend = await evaluate(`${L}.querySelector(".lab-comp-legend")?.textContent ?? ""`);
-      check("components legend: node counts from comp events", legend.includes(`rc0${apiC.data.result.largest_sizes[0].toLocaleString("en-IN")} nodes`) || legend.includes(`rc0 ${apiC.data.result.largest_sizes[0].toLocaleString("en-IN")} nodes`), legend.slice(0, 80));
+      const legend = await evaluate(`${L}.querySelector(".lab-key")?.textContent ?? ""`);
+      check("components legend: node counts from comp events", legend.includes(`${apiC.data.result.largest_sizes[0].toLocaleString("en-IN")} nodes`), legend.slice(0, 80));
     }
     await pressLab("Reset");
     check(`${label}: reset`, (await scrub()) === 0);
@@ -379,28 +386,31 @@ async function phaseLab(reduced) {
   const paused = await scrub();
   await sleep(250);
   check("keyboard Space plays and pauses", playing > 1 && (await scrub()) === paused, `${playing} → ${paused}`);
-  const sp0 = await evaluate(`${L}.querySelector("select").value`);
+  const sp0 = await evaluate(`${L}.querySelector(".lab-speed").value`);
   await key("]", "BracketRight", 221);
-  const sp1 = await evaluate(`${L}.querySelector("select").value`);
+  const sp1 = await evaluate(`${L}.querySelector(".lab-speed").value`);
   check("keyboard ] raises speed", Number(sp1) > Number(sp0), `${sp0} → ${sp1}`);
   await key("[", "BracketLeft", 219);
-  // density strip is drawn for the current trace
-  check("density strip present", await evaluate(`(() => { const c = ${L}.querySelector(".lab-density"); return !!c && c.width > 0; })()`));
+  // density strip is drawn for the current trace (≤ 200 bins)
+  check("density strip present (≤ 200 bins)", await evaluate(`(() => { const c = ${L}.querySelector(".lab-density"); return !!c && c.width > 0 && Number(c.dataset.bins) <= 200; })()`));
 
-  // compare Dijkstra vs A*: two canvases, verdict only from the two responses
-  await clickButton("Compare Dijkstra vs A*", L);
+  // compare Dijkstra vs A* (part of the algorithm control): two canvases, verdict only from the two responses
+  await pick("Compare");
   await waitFor(`!!${L}.querySelector(".lab-compare") && !!${L}.querySelector(".lab-table")`, 15000, "compare view");
   check("compare shows two synchronised canvases", (await evaluate(`${L}.querySelectorAll(".lab-compare canvas").length`)) === 2);
   const verdict = await evaluate(`${L}.querySelector(".lab-verdict").textContent`);
   const nums = verdict.match(/A\* expanded ([\d,]+) nodes, Dijkstra ([\d,]+)/);
   check("compare verdict restates the engine counts", !!nums && !/faster|speed-up|speedup/i.test(verdict), verdict);
-  await pressLab("Jump to end");
+  await setScrub(await evaluate(`${L}.querySelector(".lab-scrubber").max`));
   await sleep(300);
   await shot("desktop-lab-compare");
-  await clickButton("Each to its finish", L);
+  await clickButton("By finish", L);
   await pressLab("Reset");
-  check("compare sync mode toggles", (await evaluate(`${L}.querySelector('.lab-sync [aria-checked="true"]').textContent`)) === "Each to its finish");
-  await clickButton("Close compare", L);
+  check("compare sync mode toggles", (await evaluate(`[...${L}.querySelectorAll('[aria-label="Synchronise"] [role=radio]')].find(b => b.getAttribute("aria-checked") === "true")?.textContent`)) === "By finish");
+  await clickButton("Difference", L);
+  await sleep(300);
+  check("compare difference view lists Dijkstra-only / both / A*-only", (await evaluate(`[...${L}.querySelectorAll(".lab-key li")].map(l => l.textContent).join("|")`)).match(/Dijkstra only.*\|.*Both.*\|.*A\* only/) !== null);
+  await pick("Dijkstra");
   await key("Escape", "Escape", 27);
   await waitFor(`document.querySelector(".ws")?.dataset.mode !== "lab"`, 3000, "Esc closes the Lab");
   const back = await evaluate(`[...document.querySelectorAll("[data-panel=ticket] input")].map(i => i.value)`);
@@ -498,13 +508,50 @@ async function phaseLanding() {
   await waitFor(`!!document.querySelector(".map-canvas")`, 10000);
   check("Find a destination focuses the search field", await waitFor(`!!document.activeElement?.matches("input[type=search]")`, 4000));
   await send("Emulation.setDeviceMetricsOverride", { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
+  // R0: reduced motion selects the calm 3D tier (no reveal, no camera flight, CTAs live at once);
+  // the 2D poster is reserved for missing WebGL or a scene failure (checked in posterPhase below)
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   await send("Page.navigate", { url: BASE + "/" });
-  const rmode = await waitFor(`document.querySelector(".ln")?.dataset.mode`, 10000);
-  await sleep(500);
-  check("reduced motion shows the 2D poster (no WebGL)", rmode === "poster" && (await evaluate(`document.documentElement.dataset.webglLive ?? "0"`)) === "0", rmode);
-  await shot("landing-1440-poster");
+  const rmode = await waitFor(`document.querySelector(".ln")?.dataset.landingMode`, 10000);
+  await waitFor(`document.documentElement.dataset.webglLive === "1"`, 15000, "calm scene");
+  const ctaNow = await evaluate(`[...document.querySelectorAll(".ln-hero button")].every(b => !b.disabled)`);
+  check("reduced motion selects the calm 3D tier (WebGL scene, CTAs live immediately)", rmode === "calm" && (await evaluate(`document.querySelector(".ln").dataset.mode`)) === "3d" && ctaNow
+    && (await evaluate(`document.querySelector(".ln").dataset.landingReason`)) === "reduced-motion", rmode);
+  await shot("landing-1440-calm");
   await send("Emulation.setEmulatedMedia", { features: [] });
+}
+
+/** Poster tier: a second browser without WebGL must fall back to the 2D poster and still enter the workspace. */
+async function posterPhase() {
+  const port2 = 9500 + Math.floor(Math.random() * 300);
+  const prof2 = mkdtempSync(join(tmpdir(), "cp-smoke-nogl-"));
+  const p2 = spawn(browser, ["--headless=new", `--remote-debugging-port=${port2}`, `--user-data-dir=${prof2}`, "--no-first-run", "--disable-3d-apis", "--disable-webgl", "--window-size=1400,900", "about:blank"], { stdio: "ignore" });
+  let w2;
+  for (let i = 0; i < 60 && !w2; i++) {
+    try {
+      const pg = (await (await fetch(`http://127.0.0.1:${port2}/json/list`)).json()).find((t) => t.type === "page");
+      if (pg) { w2 = new WebSocket(pg.webSocketDebuggerUrl); await new Promise((r) => (w2.onopen = r)); }
+    } catch { await sleep(250); }
+  }
+  let id2 = 1; const pend2 = new Map(); const errs2 = [];
+  w2.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pend2.has(d.id)) { pend2.get(d.id)(d.result); pend2.delete(d.id); } if (d.method === "Runtime.exceptionThrown") errs2.push(d.params.exceptionDetails.text); };
+  const send2 = (method, params = {}) => new Promise((r) => { const i = id2++; pend2.set(i, r); w2.send(JSON.stringify({ id: i, method, params })); });
+  const ev2 = async (e) => (await send2("Runtime.evaluate", { expression: e, returnByValue: true, awaitPromise: true })).result?.value;
+  const wait2 = async (e, t = 10000) => { const t0 = Date.now(); while (Date.now() - t0 < t) { if (await ev2(e)) return true; await sleep(150); } return false; };
+  try {
+    await send2("Runtime.enable");
+    await send2("Page.navigate", { url: BASE + "/" });
+    await wait2(`!!document.querySelector(".ln")`);
+    const m = await ev2(`document.querySelector(".ln").dataset.landingMode + "/" + document.querySelector(".ln").dataset.landingReason`);
+    check("no WebGL: landing falls back to the 2D poster", m === "poster/no-webgl" && (await ev2(`document.documentElement.dataset.webglLive ?? "0"`)) === "0", m);
+    await wait2(`[...document.querySelectorAll(".ln-hero button")].some(b => b.textContent === "Explore the campus" && !b.disabled)`);
+    await ev2(`[...document.querySelectorAll(".ln-hero button")].find(b => b.textContent === "Explore the campus").click()`);
+    const entered = await wait2(`!!document.querySelector(".map-canvas")?.dataset.cam`, 15000);
+    check("no WebGL: poster enters the workspace with a crossfade", entered && /^crossfade/.test(await ev2(`document.documentElement.dataset.handoff ?? ""`)) && errs2.length === 0, errs2.join(" | "));
+  } finally {
+    try { w2?.close(); } catch { /* ignore */ }
+    p2.kill();
+  }
 }
 
 // ---------- Phase 4: tour, descent handoff, Home reverse ----------
@@ -576,10 +623,10 @@ async function phaseTour() {
   const hp = await evaluate(`document.documentElement.dataset.handoff`);
   check("phone: measured handoff mode recorded", /^(geometric|crossfade)/.test(hp), hp);
   await send("Emulation.setDeviceMetricsOverride", { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
-  // reduced motion: crossfade, and the tour works as jump cuts over the poster
+  // reduced motion: crossfade, and the tour works as jump cuts over the calm 3D scene (R0 tiers)
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   await send("Page.navigate", { url: BASE + "/" });
-  await waitFor(`document.querySelector(".ln")?.dataset.mode === "poster"`, 10000);
+  await waitFor(`document.querySelector(".ln")?.dataset.landingMode === "calm"`, 10000);
   await evaluate(`(() => { const s = document.querySelector(".ln-scroll"); s.scrollTop = document.querySelectorAll("[data-chapter]")[2].offsetTop; return true; })()`);
   await waitFor(`[...document.querySelectorAll("button")].some(b => b.textContent === "Take the short tour")`, 8000);
   await clickButton("Take the short tour");
@@ -602,6 +649,17 @@ async function phonePhase() {
   check("phone: no horizontal overflow", !overflow);
   await sleep(600);
   await shot("phone-browse");
+  const ctl = await evaluate(`[...document.querySelectorAll(".ws-controls button")].map(b => { const r = b.getBoundingClientRect(); return [b.getAttribute("aria-label"), r.width, r.height, r.right]; })`);
+  check("phone: zoom in/out, fit, Lab and More visible as 44 px targets", ["Zoom in", "Zoom out", "Fit campus", "Algorithm Lab", "More map options"].every((l) => ctl.some((c) => c[0] === l && c[1] >= 44 && c[2] >= 44 && c[3] <= 390)), JSON.stringify(ctl));
+  const z0 = await camScale();
+  await clickSel(`.ws-controls [aria-label="Zoom in"]`);
+  await sleep(400);
+  check("phone: zoom-in button zooms", (await camScale()) > z0 * 1.3);
+  await clickSel(`[aria-label="More map options"]`);
+  await waitFor(`!!document.querySelector(".ws-more-menu")`, 2000, "More menu");
+  check("phone: More menu holds theme, closed roads, block mode, About", (await evaluate(`[...document.querySelectorAll(".ws-more-menu button")].map(b => b.getAttribute("aria-label")).join("|")`)) === "Light theme|Show closed roads|Block mode: click a pathway to block or unblock it|About & credits");
+  await key("Escape", "Escape", 27);
+  check("phone: Esc closes the More menu", !(await evaluate(`!!document.querySelector(".ws-more-menu")`)));
   await searchSelect(omni, "kelkar", "PK Kelkar Library");
   await waitFor(`!!document.querySelector("[data-panel=place]")`);
   await sleep(500);
@@ -649,7 +707,7 @@ async function main() {
   check("landing headline + CTAs", await evaluate(`["Explore the campus","Find a destination"].every(t => [...document.querySelectorAll("button")].some(b => b.textContent.trim() === t))`));
   await sleep(900);
   await shot("desktop-landing");
-  if (phase === "landing" || phase === "all") await phaseLanding();
+  if (phase === "landing" || phase === "all") { await phaseLanding(); await posterPhase(); }
   if (phase === "landing" || phase === "all" || phase === "tour") await phaseTour();
   if (phase === "tour") { check("no console errors or uncaught exceptions", consoleErrors.length === 0, consoleErrors.slice(0, 5).join(" | ")); return; }
   if (phase === "landing") { check("no console errors or uncaught exceptions", consoleErrors.length === 0, consoleErrors.slice(0, 5).join(" | ")); return; }
@@ -666,7 +724,9 @@ async function main() {
     await clickButton("Start from here");
     await clickSel(`.ws-ctl[aria-label="Algorithm Lab"]`);
     await phaseAlgorithmsReduced();
-    // About / credits
+    // the Lab replaces the workspace controls (R2): exit it, then open About / credits
+    await clickSel(`.lab-exit`);
+    await waitFor(`document.querySelector(".ws")?.dataset.mode !== "lab"`, 3000, "Lab exit button");
     await clickSel(`.ws-ctl[aria-label="About & credits"]`);
     await waitFor(`!!document.querySelector("[role=dialog]")`);
     const about = await evaluate(`document.querySelector("[role=dialog]").textContent`);
@@ -679,15 +739,14 @@ async function main() {
 async function phaseAlgorithmsReduced() {
   const L = labSel;
   await waitFor(`!${L}.hidden`);
-  check("reduced motion: Lab defaults to step-only speed", (await evaluate(`${L}.querySelector("select").value`)) === "0");
+  check("reduced motion: Lab plays at 1× by default", (await evaluate(`${L}.querySelector(".lab-speed").value`)) === "1");
   for (const label of ["BFS", "DFS"]) {
-    await clickButton(label, `${L}.querySelector(".lab-algos")`);
-    await clickButton(`Run ${label}`, L);
-    await waitFor(`!/Running engine/.test(${L}.textContent) && Number(${L}.querySelector(".scrubber").max) > 0 && /engine statistics/.test(${L}.textContent)`, 15000);
-    await sleep(300);
-    const [v, max] = await evaluate(`[Number(${L}.querySelector(".scrubber").value), Number(${L}.querySelector(".scrubber").max)]`);
-    const playDisabled = await evaluate(`document.querySelector('[data-panel=lab] .lab-play').disabled`);
-    check(`reduced motion: ${label} opens at its final state, no autoplay (play disabled at step-only)`, v === max && playDisabled, `${v}/${max}`);
+    await evaluate(`[...${L}.querySelectorAll(".lab-algos [role=radio]")].find(x => x.textContent.trim() === ${js(label)}).click()`);
+    await waitFor(`${L}.dataset.status === "ready" && Number(${L}.querySelector(".lab-scrubber").max) > 0`, 15000);
+    await sleep(1200);
+    const v = await evaluate(`Number(${L}.querySelector(".lab-scrubber").value)`);
+    const playLabel = await evaluate(`${L}.querySelector(".lab-play").getAttribute("aria-label")`);
+    check(`reduced motion: ${label} opens paused at event 0, no autoplay`, v === 0 && playLabel === "Play", `${v} ${playLabel}`);
   }
 }
 

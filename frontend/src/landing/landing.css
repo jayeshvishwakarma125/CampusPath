@@ -54,6 +54,7 @@
   border: 1px solid var(--paper-faint); font-size: 13px; cursor: default; outline: none;
 }
 .ln-legend li:hover, .ln-legend li:focus-visible { border-color: var(--paper-mid); background: rgba(243, 240, 232, 0.06); }
+.ln-legend li:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
 .ln-fine { font-size: 12px; color: var(--paper-mid); margin: var(--s-2) 0 0; }
 .ln-strong { margin: var(--s-3) 0 0; font-weight: 600; }
 .ln-live { font-size: 12px; color: var(--paper-dim); min-height: 1.4em; margin: var(--s-2) 0 0; }

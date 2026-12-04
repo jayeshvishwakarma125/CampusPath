@@ -64,6 +64,17 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
   const [sheet, setSheet] = useState<"peek" | "half" | "full">("half");
   const [aboutOpen, setAboutOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  // the phone "More" menu closes on Esc, outside pointer, or when the layout leaves phone width
+  useEffect(() => {
+    if (!moreOpen) return;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { setMoreOpen(false); (document.querySelector('[aria-label="More map options"]') as HTMLElement | null)?.focus(); } };
+    const down = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest(".ws-more")) setMoreOpen(false); };
+    window.addEventListener("keydown", key);
+    document.addEventListener("pointerdown", down);
+    return () => { window.removeEventListener("keydown", key); document.removeEventListener("pointerdown", down); };
+  }, [moreOpen]);
+
   /** The From/To pair of the last successful route (the Lab's fallback when the ticket is incomplete). */
   const [lastValidPair, setLastValidPair] = useState<{ from: Endpoint; to: Endpoint } | null>(null);
   const reqSeq = useRef(0);
@@ -79,6 +90,7 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
     m.addEventListener("change", f);
     return () => m.removeEventListener("change", f);
   }, []);
+  useEffect(() => { if (!isPhone) setMoreOpen(false); }, [isPhone]);
   const mode: WorkspaceMode = labOpen ? "lab" : ticketOpen ? "route" : selectedId ? "place" : "browse";
   const locById = useMemo(() => new Map(locations.locations.map((l) => [l.id, l])), [locations]);
   const listItems = useMemo(
@@ -499,6 +511,12 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
     />
   );
 
+  /** Phone overflow menu item: a labelled 44 px row; toggles expose aria-pressed. Closes the menu after acting. */
+  const moreItem = (icon: Parameters<typeof Icon>[0]["name"], label: string, onClick: () => void, pressed?: boolean, extra = "", aria?: string) => (
+    <button className={"ws-more-item " + extra + (pressed ? " on" : "")} aria-label={aria ?? label} aria-pressed={pressed} onClick={() => { onClick(); setMoreOpen(false); }}>
+      <Icon name={icon} size={18} /> <span>{label}</span>
+    </button>
+  );
   const ctl = (icon: Parameters<typeof Icon>[0]["name"], label: string, onClick: () => void, pressed?: boolean, extra = "", aria?: string) => (
     <button className={"ws-ctl " + extra + (pressed ? " on" : "")} onClick={onClick} aria-label={aria ?? label} title={label} aria-pressed={pressed}>
       <Icon name={icon} size={18} />
@@ -551,23 +569,56 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
       </header>
 
       {!labOpen && <motion.nav
-        className="ws-controls"
+        className={"ws-controls" + (isPhone ? " is-phone" : "")}
         aria-label="Map controls"
         initial={reducedMotion ? false : { opacity: 0, x: 8 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ delay: 0.1, duration: 0.24, ease: ease.settle }}
       >
-        {ctl("plus", "Zoom in (+)", () => view?.zoomBy(1.6), undefined, "", "Zoom in")}
-        {ctl("minus", "Zoom out (−)", () => view?.zoomBy(1 / 1.6), undefined, "", "Zoom out")}
-        {ctl("fit", "Fit campus", () => view?.fitCampus())}
-        {ctl(theme === "dark" ? "sun" : "moon", theme === "dark" ? "Switch to light theme (T)" : "Switch to dark theme (T)", toggleTheme, theme === "light", "theme")}
-        {ctl("layers", "Show closed roads", () => setShowClosed((v) => !v), showClosed)}
-        {ctl("block", "Block mode: click a pathway to block or unblock it", () => {
-          setPickTarget(null);
-          setBlockMode((b) => !b);
-        }, blockMode, "danger")}
-        {ctl("lab", "Algorithm Lab", () => setLabOpen((v) => !v), labOpen)}
-        {ctl("info", "About & credits", () => setAboutOpen(true))}
+        {isPhone ? (
+          <>
+            {/* phone (R4): one row of five 44 px targets; secondary actions in a labelled menu */}
+            {ctl("minus", "Zoom out (−)", () => view?.zoomBy(1 / 1.6), undefined, "", "Zoom out")}
+            {ctl("plus", "Zoom in (+)", () => view?.zoomBy(1.6), undefined, "", "Zoom in")}
+            {ctl("fit", "Fit campus", () => view?.fitCampus())}
+            {ctl("lab", "Algorithm Lab", () => setLabOpen((v) => !v), labOpen)}
+            <div className="ws-more">
+              <button
+                className={"ws-ctl" + (moreOpen ? " on" : "")}
+                aria-label="More map options"
+                aria-haspopup="true"
+                aria-expanded={moreOpen}
+                aria-controls="ws-more-menu"
+                onClick={() => setMoreOpen((o) => !o)}
+              >
+                <Icon name="more" size={18} />
+              </button>
+              {moreOpen && (
+                <div className="ws-more-menu" id="ws-more-menu" role="group" aria-label="More map options">
+                  {moreItem(theme === "dark" ? "sun" : "moon", "Light theme", toggleTheme, theme === "light", "theme", "Light theme")}
+                  {moreItem("layers", "Show closed roads", () => setShowClosed((v) => !v), showClosed)}
+                  {moreItem("block", "Block mode", () => { setPickTarget(null); setBlockMode((b) => !b); }, blockMode, "danger", "Block mode: click a pathway to block or unblock it")}
+                  {moreItem("info", "About & credits", () => setAboutOpen(true), undefined, "", "About & credits")}
+                </div>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            {ctl("plus", "Zoom in (+)", () => view?.zoomBy(1.6), undefined, "", "Zoom in")}
+            {ctl("minus", "Zoom out (−)", () => view?.zoomBy(1 / 1.6), undefined, "", "Zoom out")}
+            {ctl("fit", "Fit campus", () => view?.fitCampus())}
+            {/* a toggle with a stable name: "Light theme", pressed when the light theme is on (R4) */}
+            {ctl(theme === "dark" ? "sun" : "moon", "Light theme (T)", toggleTheme, theme === "light", "theme", "Light theme")}
+            {ctl("layers", "Show closed roads", () => setShowClosed((v) => !v), showClosed)}
+            {ctl("block", "Block mode: click a pathway to block or unblock it", () => {
+              setPickTarget(null);
+              setBlockMode((b) => !b);
+            }, blockMode, "danger")}
+            {ctl("lab", "Algorithm Lab", () => setLabOpen((v) => !v), labOpen)}
+            {ctl("info", "About & credits", () => setAboutOpen(true))}
+          </>
+        )}
       </motion.nav>}
 
       {/* desktop: floating panels; phone: one three-snap sheet */}

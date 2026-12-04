@@ -189,9 +189,7 @@ button.tk-step:hover { background: var(--border); }
   .ws-chips { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; scrollbar-width: none; margin: 0 calc(var(--s-2) * -1) 0 -56px; padding: 0 var(--s-2); }
   .ws-chip { flex: none; }
   .ws-controls { top: 128px; right: var(--s-2); transform: none; gap: 4px; }
-  .ws-controls .ws-ctl[aria-label="Zoom in"], .ws-controls .ws-ctl[aria-label="Zoom out"] { display: none; } /* pinch zoom on phones */
   .ws-sheet { z-index: 6; }
-  .ws-ctl { width: 40px; height: 40px; border-radius: 12px; }
   .ws-ctl-gap { height: 2px; }
   .ws-sheet {
     inset: auto 0 0 0; pointer-events: auto; background: var(--surface-solid); border-top: 1px solid var(--border);
@@ -256,5 +254,18 @@ button.tk-step:hover { background: var(--border); }
 }
 @media (max-width: 760px) {
   /* phone: controls as one row under the chips, so the map keeps its full width */
-  .ws-controls { top: 112px; left: 8px; right: 8px; transform: none; flex-direction: row; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+  .ws-controls { top: 112px; left: auto; right: 8px; transform: none; flex-direction: row; justify-content: flex-end; flex-wrap: nowrap; gap: 8px; }
 }
+/* phone overflow menu (R4): theme, closed roads, block mode, About */
+.ws-more { position: relative; }
+.ws-more-menu {
+  position: absolute; right: 0; top: calc(100% + 8px); min-width: 220px; padding: 6px; display: flex; flex-direction: column; gap: 2px;
+  background: var(--surface-solid); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); z-index: 7;
+}
+.ws-more-item {
+  min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: 10px; cursor: pointer;
+  background: transparent; border: 1px solid transparent; color: var(--text); font: 600 14px var(--font-ui); text-align: left;
+}
+.ws-more-item:hover { border-color: var(--border); }
+.ws-more-item.on { background: var(--text); color: var(--bg); }
+.ws-more-item.danger.on { background: var(--red); color: var(--bg); }
