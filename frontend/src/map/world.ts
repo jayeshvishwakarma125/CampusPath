@@ -1,5 +1,3 @@
-// Indexes the /api/map payload for drawing and hit-testing. No routing or graph logic lives here:
-// it only stores geometry the server sent and answers "what is under the cursor".
 import type { EdgeId, LocationSummary, MapGeometry, NodeId, Point } from "../api";
 import { connectedNamedLengths, roadTier } from "./roads.ts";
 
@@ -145,7 +143,6 @@ export class World {
       }
       this.edgeGrid.insertBox(i, Math.min(x1, x2), Math.min(z1, z2), Math.max(x1, x2), Math.max(z1, z2));
     });
-    // road hierarchy from real road_type values + connected named runs (see roads.ts); the Lab uses the same edgeTier
     const runs = connectedNamedLengths(geo.edges.map((e) => ({ x1: e[1], z1: e[2], x2: e[3], z2: e[4], type: e[5], name: e[6] })));
     const longest = new Map<string, number>();
     geo.edges.forEach((e, i) => {
@@ -157,14 +154,12 @@ export class World {
       layer.lineTo(e[3], e[4]);
       if (tier === 1 && e[6]) longest.set(e[6], -1);
     });
-    // longest straight run of each tier-1 name: pathways (edge chains between junctions) whose chord ≥ 95% of length
     const byId = new Map(geo.edges.map((e) => [e[0], e]));
     const bestLen = new Map<string, number>();
     for (const pw of geo.pathways) {
       if (!pw.name || !longest.has(pw.name) || !pw.edge_ids.length) continue;
       const first = byId.get(pw.edge_ids[0]), last = byId.get(pw.edge_ids[pw.edge_ids.length - 1]);
       if (!first || !last) continue;
-      // orient: the chain may start at either end of its first edge
       const ends: [number, number, number, number][] = [
         [first[1], first[2], last[3], last[4]], [first[3], first[4], last[1], last[2]], [first[1], first[2], last[1], last[2]], [first[3], first[4], last[3], last[4]],
       ];

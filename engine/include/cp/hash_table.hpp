@@ -1,5 +1,3 @@
-// Hash table with separate chaining (linked buckets), FNV-1a string hashing, rehash at load > 0.75.
-// Exact lookup: O(1) expected. Used for id -> index maps and exact name / alias search.
 #pragma once
 #include <cstddef>
 #include <cstdint>
@@ -40,7 +38,6 @@ public:
     HashTable& operator=(const HashTable&) = delete;
     ~HashTable() { clear(); }
 
-    // Inserts or replaces. Returns a reference to the stored value.
     V& put(const std::string& key, const V& value) {
         if (V* v = find(key)) { *v = value; return *v; }
         if ((size_ + 1) * 4 > buckets_.size() * 3) rehash(buckets_.size() * 2);
@@ -76,4 +73,4 @@ public:
     }
 };
 
-}  // namespace cp
+}

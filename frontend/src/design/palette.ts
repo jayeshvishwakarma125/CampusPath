@@ -1,4 +1,3 @@
-// Category palette for "The Line" (mirrors tokens.css). Pure: also used by node tests.
 export type CategoryKey = "academic" | "hostel" | "food" | "shop" | "sports" | "civic" | "worship" | "health" | "uncategorised";
 export type GlyphShape = "square" | "hexagon" | "circle" | "diamond" | "triangle" | "ring" | "star" | "cross" | "dot";
 
@@ -62,7 +61,6 @@ export function contrast(a: string, b: string): number {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
-// Machado, Oliveira & Fernandes (2009), severity 1.0, applied in linear RGB.
 const CVD = {
   protanopia: [0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998],
   deuteranopia: [0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.01182, 0.04294, 0.968881],

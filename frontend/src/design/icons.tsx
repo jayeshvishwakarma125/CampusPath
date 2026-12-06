@@ -1,4 +1,3 @@
-// Custom inline SVG icon set: 24-unit grid, 1.5px stroke, round joins. No icon library.
 import type { CSSProperties, ReactNode } from "react";
 import { CATEGORY_HEX, CATEGORY_SHAPE, type CategoryKey, type GlyphShape } from "./palette.ts";
 
@@ -82,7 +81,6 @@ export function Icon({ name, size = 20, className, style, title }: IconProps) {
 /** Category glyph: distinct shape per category, filled in the category colour with a 1.5px outline. */
 export function CategoryGlyph({ category, size = 16, filled = true }: { category: string; size?: number; filled?: boolean }) {
   const key = (category in CATEGORY_SHAPE ? category : "uncategorised") as CategoryKey;
-  // theme-aware via CSS variables (tokens.css); the dark hex is the fallback
   const color = key === "uncategorised" ? CATEGORY_HEX[key] : `var(--cat-${key}, ${CATEGORY_HEX[key]})`;
   return (
     <svg

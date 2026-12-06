@@ -1,7 +1,3 @@
-// Landing 3D scene in plain three.js (R3). Real footprints lit by one sun direction (walls shaded by their
-// orientation, roofs lit, a plan-view drop shadow and a dark contact footprint), real ground areas (green, water,
-// other), roads as ribbons at their tier's real width in metres, distance fog for depth, the engine's route as a
-// cased lime ribbon and the engine's Dijkstra / A* traces along real edges. No shadow maps, bloom or particles.
 import {
   BufferAttribute,
   BufferGeometry,
@@ -223,7 +219,6 @@ export class CampusScene {
     const maxD = maxCornerDistance(opts.scene.bounds, opts.origin);
     const tOf = (x: number, z: number) => Math.min(1, Math.hypot(x - opts.origin[0], z - opts.origin[1]) / maxD) * REVEAL_SECONDS;
 
-    // ---- buildings: one merged, non-indexed geometry
     const pos: number[] = [], aH: number[] = [], aRev: number[] = [], aCat: number[] = [], aIdx: number[] = [], aKind: number[] = [], aKnown: number[] = [], aN: number[] = [];
     this.centroids = [];
     this.heights = new Float32Array(opts.scene.buildings.length);
@@ -251,12 +246,11 @@ export class CampusScene {
       }
       const all = rings.flat();
       for (const f of faces) {
-        for (const vi of f) push(all[vi].x, 1, all[vi].y, 1); // roof (unit height, scaled in shader)
-        for (const vi of f) push(all[vi].x, 0, all[vi].y, 2); // contact footprint
-        for (const vi of f) push(all[vi].x, 0, all[vi].y, 3); // plan-view drop shadow (offset by height in the shader)
+        for (const vi of f) push(all[vi].x, 1, all[vi].y, 1);
+        for (const vi of f) push(all[vi].x, 0, all[vi].y, 2);
+        for (const vi of f) push(all[vi].x, 0, all[vi].y, 3);
       }
       rings.forEach((ring, ri) => {
-        // outward wall normals: orientation from the ring's signed area (holes face the other way)
         let area = 0;
         for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length]; area += p.x * q.y - q.x * p.y; }
         const sgn = (area > 0 ? 1 : -1) * (ri === 0 ? 1 : -1);
@@ -284,7 +278,6 @@ export class CampusScene {
       side: DoubleSide,
       uniforms: {
         uTime: { value: 0 }, uRise: { value: RISE_SECONDS }, uHoverCat: { value: -1 }, uHoverIdx: { value: -1 }, uFlatten: { value: 1 },
-        // sun from the north-west at ~48°: shadows fall south-east, 0.9 × height
         uShadow: { value: new Vector2(0.56, 0.7) },
         uKnown: { value: hexColor(SCENE.known) }, uUnknown: { value: hexColor(SCENE.unknown) }, uBase: { value: hexColor(SCENE.base) },
         uContact: { value: hexColor(SCENE.contact) }, uShadowC: { value: hexColor(SCENE.shadow) }, uHi: { value: hexColor("#c5f36b") },
@@ -296,7 +289,6 @@ export class CampusScene {
     this.buildings.frustumCulled = false;
     this.scene.add(this.buildings);
 
-    // ---- ground + real areas (green, water, other): one flat mesh, drawn under everything
     {
       const [bx0, bz0, bx1, bz1] = opts.scene.bounds;
       const m = 4000;
@@ -326,7 +318,6 @@ export class CampusScene {
       this.scene.add(this.ground);
     }
 
-    // ---- roads: ribbons at the tier's real width (R1 table, metres) with a minimum screen width, revealed outward
     const w = opts.world;
     const segs: Parameters<typeof ribbon>[0] = [];
     for (let i = 0; i < w.edgeIds.length; i++) {
@@ -384,7 +375,6 @@ export class CampusScene {
     if (this.casingMat) this.casingMat.uniforms.uHalf.value = 3.6 * mpp;
     this.roadMat.uniforms.uMpp.value = mpp;
     for (const m of this.traceMeshes) (m.material as ShaderMaterial).uniforms.uMpp.value = mpp;
-    // fog: starts just beyond the target, so the far campus recedes (depth) while the subject stays crisp
     for (const mat of [this.buildingMat, this.roadMat, this.flatMat]) {
       mat.uniforms.uFogNear.value = p.distance * (0.95 + 0.25 * (v.elevation / 90));
       mat.uniforms.uFogFar.value = p.distance * (2.4 + 1.5 * (v.elevation / 90));
@@ -467,7 +457,6 @@ export class CampusScene {
       side: DoubleSide,
       uniforms: { uHalf: { value: 2 }, uDraw: { value: 0 }, uColor: { value: hexColor("#c5f36b") }, uAlpha: { value: 1 } },
     });
-    // casing (paper, the dark theme's route casing) under the lime core, like the 2D map
     this.casingMat = new ShaderMaterial({
       vertexShader: RIBBON_VS, fragmentShader: RIBBON_FS, transparent: true, depthTest: false, side: DoubleSide,
       uniforms: { uHalf: { value: 3 }, uDraw: { value: 0 }, uColor: { value: hexColor("#171A24") }, uAlpha: { value: 0.9 } },

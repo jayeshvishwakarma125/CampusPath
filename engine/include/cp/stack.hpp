@@ -1,4 +1,3 @@
-// LIFO stack on a singly linked list. push/pop/top: O(1). Used by iterative DFS and path reconstruction.
 #pragma once
 #include <cstddef>
 #include <stdexcept>
@@ -36,4 +35,4 @@ public:
     void clear() { while (top_) { Cell* n = top_->next; delete top_; top_ = n; } size_ = 0; }
 };
 
-}  // namespace cp
+}

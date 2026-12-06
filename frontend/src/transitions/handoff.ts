@@ -1,6 +1,3 @@
-// 3D → 2D handoff (safeguard S3). Pure functions: the equivalent 2D MapView camera for the landing's final
-// top-down view, and a measured alignment error between the three.js projection and the MapView transform.
-// The formula scale = height / (2·distance·tan(fov/2)) is NOT assumed exact: alignmentError measures it.
 import { PerspectiveCamera, Vector3 } from "three";
 import { cameraPose, FOV_DEG, type View } from "../landing/views.ts";
 

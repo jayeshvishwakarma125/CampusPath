@@ -20,43 +20,35 @@ test("road tier mapping uses only real road types and named lengths", () => {
   for (const e of geo.edges) counts.set(String(tierOf(e)), (counts.get(String(tierOf(e))) ?? 0) + 1);
   assert.equal(counts.get("steps"), 35);
   assert.equal(counts.get("corridor"), 52);
-  // tier 3 = footway + cycleway + path
   assert.equal(counts.get("3"), 605 + 230 + 15);
-  // tier 1 = 269 major-type edges + the edges of named vehicular roads ≥ 1 km
   const promoted = [...lens].filter(([, m]) => m >= NAMED_MAJOR_MIN_M).map(([n]) => n).sort();
   assert.deepEqual(promoted, ["4th Avenue", "6th Avenue", "IIT Kanpur Main Road", "IITK Academic Area Corridors"]);
   const promotedVehicular = geo.edges.filter((e: unknown[]) => promoted.includes(e[6] as string) && !["footway", "cycleway", "path"].includes(e[5] as string)).length;
   assert.equal(counts.get("1"), 269 + promotedVehicular);
   assert.equal(counts.get("2"), geo.edges.length - counts.get("1")! - counts.get("3")! - 35 - 52);
-  // a footway never becomes tier 1, even when its name is long (IITK Academic Area Corridors is a footway)
   assert.equal(roadTier("footway", "IITK Academic Area Corridors", 5000), 3);
   assert.equal(roadTier("residential", "Lane 12", 282), 2);
   assert.equal(roadTier("trunk", null, 0), 1);
 });
 
 test("R2 tier audit: connected named runs reproduce the R1 name-sum tiers exactly, and are consistent along each run", () => {
-  // R1 rule (sum per name) vs connected-geometry rule: identical classification for every edge
   const r1 = geo.edges.map((e: unknown[]) => roadTier(e[5] as string, e[6] as string | null, e[6] ? lens.get(e[6] as string) ?? 0 : 0));
   const differing = tierAt.filter((t: unknown, i: number) => t !== r1[i]).length;
   assert.equal(differing, 0);
   assert.equal(tierAt.filter((t: unknown) => t === 1).length, 389);
-  // each promoted name is a single connected run of the full named vehicular length
   for (const n of ["6th Avenue", "IIT Kanpur Main Road", "4th Avenue"]) {
     const idx = tierEdges.map((e: { name: string | null }, i: number) => (e.name === n ? i : -1)).filter((i: number) => i >= 0);
     const vals = new Set(idx.map((i: number) => Math.round(runs[i])));
     assert.equal(vals.size, 1, n);
     assert.ok([...vals][0] >= NAMED_MAJOR_MIN_M, n);
   }
-  // deterministic: shuffled input order gives the same per-edge result
   const order = tierEdges.map((_: unknown, i: number) => i).reverse();
   const shuffled = connectedNamedLengths(order.map((i: number) => tierEdges[i]));
   order.forEach((i: number, k: number) => assert.ok(Math.abs(shuffled[k] - runs[i]) < 1e-6));
-  // a name split into short disconnected pieces is not promoted, even if its pieces sum past 1 km
   const pieces = Array.from({ length: 6 }, (_, k) => ({ x1: k * 1000, z1: 0, x2: k * 1000 + 300, z2: 0, type: "residential", name: "Scattered Lane" }));
   const pr = connectedNamedLengths(pieces);
   assert.ok(pr.every((v) => Math.abs(v - 300) < 1e-6));
   assert.equal(roadTier("residential", "Scattered Lane", pr[0]), 2);
-  // same-name vehicular neighbours never differ in tier (consistency across connected segments)
   const at = new Map<string, number[]>();
   tierEdges.forEach((e: { x1: number; z1: number; x2: number; z2: number }, i: number) => {
     for (const k of [`${Math.round(e.x1 * 10)}|${Math.round(e.z1 * 10)}`, `${Math.round(e.x2 * 10)}|${Math.round(e.z2 * 10)}`]) at.set(k, [...(at.get(k) ?? []), i]);
@@ -80,7 +72,6 @@ test("zoom bands and scale bar", () => {
   assert.equal(zoomBand(0.5), "B");
   assert.equal(zoomBand(1.5), "C");
   assert.equal(zoomBand(4), "D");
-  // every scale from 0.08 to 12 px/m gets a bar between 80 and 140 px
   for (let s = 0.08; s <= 12; s *= 1.03) {
     const b = scaleBarLength(s)!;
     assert.ok(b.px >= 80 && b.px <= 140, `scale ${s.toFixed(3)} → ${b.m} m = ${b.px.toFixed(1)} px`);
@@ -93,13 +84,10 @@ test("label collision avoidance is greedy, deterministic and respects separation
   const cands = [box("low", 10, 10, 1), box("high", 30, 12, 5), box("far", 300, 300, 2), box("sel", 32, 14, 0, true), box("edge", 990, 10, 9)];
   const kept = placeLabels(cands, { max: 10, sep: 4, width: 1000, height: 800 });
   assert.deepEqual(kept.map((k) => k.id), ["sel", "far"]);
-  // same input in another order → same output
   assert.deepEqual(placeLabels([...cands].reverse(), { max: 10, sep: 4, width: 1000, height: 800 }).map((k) => k.id), ["sel", "far"]);
-  // separation: two labels 20 px apart pass with sep 4 but not with sep 28
   const two = [box("a", 0, 0, 2), box("b", 0, 34, 1)];
   assert.equal(placeLabels(two, { max: 10, sep: 4, width: 500, height: 500 }).length, 2);
   assert.equal(placeLabels(two, { max: 10, sep: 28, width: 500, height: 500 }).length, 1);
-  // max is honoured
   const many = Array.from({ length: 50 }, (_, i) => box("m" + i, (i % 10) * 80, Math.floor(i / 10) * 30, i));
   assert.equal(placeLabels(many, { max: 12, sep: 4, width: 2000, height: 2000 }).length, 12);
   assert.ok(labelPriority("academic", 4000) > labelPriority("shop", 4000));
@@ -123,18 +111,15 @@ test("fitBounds: frames building+anchor bounds in the free area around occluders
       : [{ x0: 8, y0: 8, x1: 382, y1: 100 }, { x0: 0, y0: 422, x1: 390, y1: 844 }];
     const f = fitBounds(bounds, vp, occ);
     assert.ok(f.fill >= 0.85, `fill ${f.fill} at ${vp.width}`);
-    // projected bounds lie inside the free rectangle (± padding) and clear of every occluder they could hit
     const sx = (x: number) => (x - f.camera.cx) * f.camera.scale + vp.width / 2;
     const sy = (z: number) => (z - f.camera.cz) * f.camera.scale + vp.height / 2;
     const r = { x0: sx(x0), y0: sy(z0), x1: sx(x1), y1: sy(z1) };
     assert.ok(r.x0 >= f.free.x0 + 23.9 && r.x1 <= f.free.x1 - 23.9 && r.y0 >= f.free.y0 + 23.9 && r.y1 <= f.free.y1 - 23.9, JSON.stringify({ r, free: f.free }));
     for (const o of occ) assert.ok(!(r.x0 < o.x1 && r.x1 > o.x0 && r.y0 < o.y1 && r.y1 > o.y0), "bounds hidden behind an occluder");
   }
-  // no occluders: the bounds centre lands on the viewport centre
   const g = fitBounds([0, 0, 100, 50], { width: 400, height: 300 });
   assert.equal(g.camera.cx, 50);
   assert.equal(g.camera.cz, 25);
-  // clamps
   assert.equal(fitBounds([0, 0, 1, 1], { width: 400, height: 300 }, [], { maxScale: 12 }).camera.scale, 12);
 });
 

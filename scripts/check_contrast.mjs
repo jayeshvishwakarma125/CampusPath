@@ -1,7 +1,3 @@
-// WCAG contrast check for CampusPath's Light and Dark palettes (no dependencies).
-//   node scripts/check_contrast.mjs
-// Reads the shipped values from frontend/src/design/mapPalette.ts (Node 24 strips the TypeScript types) and
-// checks that frontend/src/design/tokens.css carries the same UI colours. Exits 1 if any required check fails.
 import { readFileSync } from "node:fs";
 import { MAP_PALETTES, UI_PALETTES } from "../frontend/src/design/mapPalette.ts";
 
@@ -44,8 +40,7 @@ const req = (theme, element, fg, bg, min, note = "") => {
 
 for (const theme of ["dark", "light"]) {
   const u = UI_PALETTES[theme], m = MAP_PALETTES[theme];
-  const surf = `rgb(${over(u.surface, m.ground).map(Math.round).join(",")})`; // floating cards sit over the map ground
-  // text
+  const surf = `rgb(${over(u.surface, m.ground).map(Math.round).join(",")})`;
   req(theme, "Normal text: text / background", u.text, u.bg, 4.5);
   req(theme, "Normal text: text / solid surface", u.text, u.surfaceSolid, 4.5);
   req(theme, "Normal text: text / surface over map", u.text, surf, 4.5);
@@ -58,11 +53,9 @@ for (const theme of ["dark", "light"]) {
   req(theme, "Normal text: map label / label halo", m.label, m.labelHalo, 4.5);
   req(theme, "Large text: lime-family numbers / solid surface", u.limeText, u.surfaceSolid, 3);
   req(theme, "Large text: lime-family numbers / surface over map", u.limeText, surf, 3);
-  // route
   if (theme === "dark") req(theme, "Route core / ground", m.routeCore, m.ground, 3);
   else req(theme, "Light route casing / ground", m.routeCasing, m.ground, 3, "lime core sits inside the casing");
   info(theme, "Route core / route casing", m.routeCore, m.routeCasing, "informational");
-  // geography
   req(theme, "Building fill / ground", m.buildingFill, m.ground, 1.4);
   req(theme, "Building edge / ground", m.buildingEdge, m.ground, 3);
   const tier = (name, fill, min) => {
@@ -77,7 +70,6 @@ for (const theme of ["dark", "light"]) {
   m.ramp.forEach((hex, i) => req(theme, `Lab ramp stop ${i + 1} / ground`, hex, m.ground, 3));
 }
 
-// tokens.css must carry the same UI values (no silent drift between CSS and canvas)
 const css = readFileSync(new URL("../frontend/src/design/tokens.css", import.meta.url), "utf8").toLowerCase();
 const drift = [];
 for (const theme of ["dark", "light"]) for (const [k, v] of Object.entries(UI_PALETTES[theme])) if (!css.includes(v.toLowerCase().replace(/\s/g, ""))) drift.push(`${theme}.${k}=${v}`);

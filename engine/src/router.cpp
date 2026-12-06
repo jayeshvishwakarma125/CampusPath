@@ -36,7 +36,6 @@ bool Router::snap_endpoint(const EndpointSpec& ep, const RouteRequest& rq, const
             out.px = L.snap_px; out.pz = L.snap_pz; out.distance = L.snap_distance;
             return true;
         }
-        // stored snap edge is blocked for this request: re-snap from the anchor
         out.qx = L.ax; out.qz = L.az;
     } else {
         out.qx = ep.x; out.qz = ep.z;
@@ -70,7 +69,7 @@ void add_segment(const Graph& g, int edge, double t0, double t1, RouteResult& ou
     const Edge& e = g.edges[edge];
     out.segments.push_back(Segment{edge, t0, t1, frac * e.length_m, frac * e.walk_time_s});
 }
-}  // namespace
+}
 
 bool Router::route(const RouteRequest& rq, RouteResult& out, RouteError& err, EventLog& log) const {
     const Graph& g = ds_.graph;
@@ -98,7 +97,7 @@ bool Router::route(const RouteRequest& rq, RouteResult& out, RouteError& err, Ev
     p.targets = {{ee.from, out.to.t * ce}, {ee.to, (1 - out.to.t) * ce}};
     const bool same_edge = out.from.edge == out.to.edge;
     std::vector<char> search_mask = mask;
-    if (same_edge) search_mask[out.from.edge] = 0;   // detours must leave the edge through its endpoints
+    if (same_edge) search_mask[out.from.edge] = 0;
     p.usable = &search_mask;
     PathResult pr = rq.astar ? astar(g, p, out.to.px, out.to.pz, ds_.speeds.max_mps, log) : dijkstra(g, p, log);
     out.stats = pr.stats;
@@ -118,7 +117,6 @@ bool Router::route(const RouteRequest& rq, RouteResult& out, RouteError& err, Ev
         }
         add_segment(g, out.to.edge, t_of(ee, pr.end_node), out.to.t, out);
     } else {
-        // distinguish "blocked by this request" from "not connected at all"
         std::vector<char> base;
         RouteError ignore;
         usable_mask(rq, base, ignore, false);
@@ -136,4 +134,4 @@ bool Router::route(const RouteRequest& rq, RouteResult& out, RouteError& err, Ev
     return true;
 }
 
-}  // namespace cp
+}

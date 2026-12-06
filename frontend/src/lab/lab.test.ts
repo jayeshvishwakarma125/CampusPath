@@ -15,7 +15,6 @@ const resp = (algorithm: TraceResponse["algorithm"], events: AlgorithmEvent[]): 
 });
 const edges = { edgeIndex: new Map([["e_1_0", 0], ["e_1_1", 1], ["e_2_0", 2]]) };
 
-// A tiny Dijkstra log shaped like the engine's (handover §3): push/pop/settle/examine/relax/path.
 const DIJ: AlgorithmEvent[] = [
   ["push", "n_0_0", 0], ["pop", "n_0_0", 0], ["settle", "n_0_0", 0],
   ["examine", "e_1_0", "n_0_0", "n_10_0"], ["relax", "e_1_0", "n_10_0", 0.8, "n_0_0"], ["push", "n_10_0", 0.8],
@@ -37,7 +36,6 @@ test("event→state reducer: frontier and settled sets at every position", () =>
   assert.equal(state("n_20_0", 13), "none");
   assert.deepEqual(m.countsAt(9), { done: 1, frontier: 2, examined: 2, level: 0 });
   assert.deepEqual(m.countsAt(DIJ.length), { done: 4, frontier: 0, examined: 3, level: 0 });
-  // settle order ranks and current node follow the events
   assert.deepEqual([idx("n_0_0"), idx("n_10_0"), idx("n_0_10"), idx("n_20_0")].map((i) => m.settleRank[i]), [0, 1, 2, 3]);
   assert.equal(m.currentNode(11), idx("n_10_0"));
   assert.equal(m.currentEvent(11), 10);
@@ -56,7 +54,6 @@ test("DFS: parents come from the discovering examine; backtracks are marked at t
   const id = (s: string) => [...Array(m.nodeCount).keys()].find((i) => `n_${Math.round(m.nodeX[i] * 10)}_${Math.round(m.nodeZ[i] * 10)}` === s)!;
   assert.equal(m.dfsParent[id("n_0_10")], id("n_0_0"));
   assert.equal(m.dfsParent[id("n_10_0")], id("n_0_0"));
-  // after visiting n_0_10 the traversal resumes from n_0_0 to reach n_10_0: one backtrack to n_0_0
   assert.deepEqual([...m.backtrackNode], [id("n_0_0")]);
   assert.deepEqual([...m.backtrackAt], [10]);
 });
@@ -87,7 +84,7 @@ test("density strip binning conserves every counted event", () => {
   assert.equal(total("settle"), 4);
   assert.equal(total("examine"), 3);
   assert.equal(total("relax"), 3);
-  assert.equal(d.push[0], 1); // events 0..4 fall in bin 0 (one push, at index 0)
+  assert.equal(d.push[0], 1);
   assert.ok(d.max >= 1);
   const c = densityBins([["comp", "rc0", "n_0_0"], ["comp", "rc1", "n_1_1"]], 10);
   assert.equal([...c.settle].reduce((a, b) => a + b, 0), 2);
@@ -112,7 +109,6 @@ test("compare verdict only restates the two responses", () => {
   assert.doesNotMatch(v, /faster|speed/i);
 });
 
-// ---------------- R2 ----------------
 
 test("A1 endpoint consistency: Lab endpoints === workspace endpoints (location ids and map points)", () => {
   const aab: Endpoint = { kind: "location", id: "loc_building_52", name: "Academic Affairs Building (JEE/GATE)" };
@@ -120,7 +116,6 @@ test("A1 endpoint consistency: Lab endpoints === workspace endpoints (location i
   const hall: Endpoint = { kind: "location", id: "loc_hall_5", name: "Hall 5" };
   for (const [from, to] of [[aab, hall], [pt, hall], [aab, pt]] as [Endpoint, Endpoint][]) {
     const lab = labEndpoints({ from, to }, null);
-    // same objects, so the Lab's trace request carries exactly the workspace's route request endpoints
     assert.equal(lab.from, from);
     assert.equal(lab.to, to);
     assert.deepEqual(endpointRequest(lab.from!), endpointRequest(from));
@@ -130,9 +125,7 @@ test("A1 endpoint consistency: Lab endpoints === workspace endpoints (location i
   }
   assert.deepEqual(endpointRequest(pt), { point: [-825, -91] });
   assert.deepEqual(endpointRequest(aab), { location_id: "loc_building_52" });
-  // a map point is never shown under a place name (the mismatch: field "Academic Affairs Building", Lab "(-825, -91)")
   assert.equal(endpointLabel(pt), "Map point (-825, -91)");
-  // incomplete ticket → the last pair that produced a valid route; nothing → whatever is set
   assert.deepEqual(labEndpoints({ from: aab, to: null }, { from: pt, to: hall }), { from: pt, to: hall, source: "last-route" });
   assert.deepEqual(labEndpoints({ from: aab, to: null }, null), { from: aab, to: null, source: "workspace" });
 });
@@ -140,7 +133,6 @@ test("A1 endpoint consistency: Lab endpoints === workspace endpoints (location i
 test("trace reducer: tree edges, examine sources and finalisation order come from the events", () => {
   const m = new TraceModel(resp("dijkstra", DIJ), edges);
   const id = (s: string) => m.nodeIndex.get(s)!;
-  // tree edge = the last relaxing edge before the settle (e_1_0 → 0, e_1_1 → 1, e_2_0 → 2); the start has none
   assert.equal(m.treeEdge[id("n_0_0")], -1);
   assert.equal(m.treeEdge[id("n_10_0")], 0);
   assert.equal(m.treeEdge[id("n_0_10")], 2);
@@ -148,10 +140,8 @@ test("trace reducer: tree edges, examine sources and finalisation order come fro
   assert.deepEqual([...m.examFrom], [id("n_0_0"), id("n_0_0"), id("n_10_0")]);
   assert.deepEqual([...m.doneOrder], [id("n_0_0"), id("n_10_0"), id("n_0_10"), id("n_20_0")]);
   for (let j = 1; j < m.doneOrder.length; j++) assert.ok(m.doneAt[m.doneOrder[j]] > m.doneAt[m.doneOrder[j - 1]]);
-  // BFS: tree edge = the examined edge before the first enqueue
   const b = new TraceModel(resp("bfs", [["push", "n_0_0", 0], ["pop", "n_0_0", 0], ["examine", "e_1_0", "n_0_0", "n_10_0"], ["push", "n_10_0", 1], ["pop", "n_10_0", 1]]), edges);
   assert.equal(b.treeEdge[b.nodeIndex.get("n_10_0")!], 0);
-  // components: the largest component is "main"
   const c = new TraceModel(resp("components", [["comp", "rc7", "n_0_0"], ["comp", "rc0", "n_10_0"], ["comp", "rc0", "n_0_10"]]), edges);
   assert.equal(c.mainComponent, "rc0");
 });
@@ -165,7 +155,6 @@ test("event captions add real road / place names to the engine's own ids and val
 });
 
 test("density strip: ≤ 200 bins, counts only progress events, and is not a solid block", () => {
-  // a long synthetic Dijkstra-shaped log: settles cluster early, examines dominate later
   const ev: AlgorithmEvent[] = [];
   for (let i = 0; i < 6000; i++) ev.push(i < 1500 && i % 3 === 0 ? ["settle", `n_${i}_0`, i] : ["examine", "e_1_0", "n_0_0", "n_10_0"]);
   const d = densitySignal(ev, "dijkstra", 1000);
@@ -174,7 +163,6 @@ test("density strip: ≤ 200 bins, counts only progress events, and is not a sol
   assert.equal([...d.bins].reduce((a, b) => a + b, 0), 500);
   const filled = [...d.bins].filter((v) => v === d.max).length;
   assert.ok(filled < d.bins.length * 0.9, "would draw a solid block");
-  // components: labels outside the largest component only (the main component would be uniform)
   const comp: AlgorithmEvent[] = [];
   for (let i = 0; i < 400; i++) comp.push(["comp", i >= 380 ? "rc9" : "rc0", `n_${i}_1`]);
   const c = densitySignal(comp, "components", 100);
@@ -193,7 +181,6 @@ test("compare: synchronisation by finish reaches both ends together; verdict nev
   const v = compareVerdict({ nodes_expanded: 718, edges_examined: 1652, cost: 614.4 }, { nodes_expanded: 67, edges_examined: 158, cost: 614.4 });
   assert.equal(v, "A* expanded 67 nodes, Dijkstra 718 (9%); edges examined 158 vs 1,652; equal cost (614.4 s).");
   assert.doesNotMatch(v, /faster|slower|speed|quick|better/i);
-  // a missing route is not reported as a cost
   assert.doesNotMatch(compareVerdict({ nodes_expanded: 5, edges_examined: 6, cost: null }, { nodes_expanded: 5, edges_examined: 6, cost: 1 }), /cost/);
 });
 
@@ -203,7 +190,6 @@ test("difference view: Dijkstra-only / shared / A*-only from each log's examined
   const f = diffEdges(6, d, 8, a, 5);
   assert.deepEqual([...f], [1, 3, 1, 1, 2, 0]);
   assert.deepEqual(diffCounts(f), { dOnly: 3, aOnly: 1, shared: 1 });
-  // positions matter: before A* examines edge 3, edge 3 is Dijkstra-only; after, shared
   assert.equal(diffEdges(6, d, 8, a, 10)[3], 3);
   const col = diffColors("dark");
   assert.ok(new Set([col.dOnly, col.shared, col.aOnly]).size === 3);
@@ -223,13 +209,10 @@ test("colour ramp: six OKLCH stops blue → magenta → red-orange → amber, mo
       const a = oklab(r.stops[i - 1]), b = oklab(r.stops[i]);
       assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) >= 0.06, `${t} stops ${i - 1}/${i} too close`);
     }
-    // chroma ≈ 0.16 (reduced only where sRGB cannot reach it at the stop's lightness)
     assert.ok(r.chroma.slice(0, 4).every((c) => Math.abs(c - 0.16) < 1e-9));
     assert.ok(r.chroma.every((c) => c >= 0.09));
-    // brief lightness range: dark 0.55 → 0.85; light ends at 0.45 and starts at the highest L that keeps 3:1
     if (t === "dark") assert.deepEqual([r.L[0], r.L[5]].map((x) => +x.toFixed(2)), [0.55, 0.85]);
     else { assert.equal(+r.L[5].toFixed(2), 0.45); assert.ok(r.L[0] <= 0.75 && r.L[0] >= 0.6); }
-    // interpolation stays on the ramp and never produces the lime route colour
     assert.equal(rampAt(r, 0), r.stops[0]);
     assert.equal(rampAt(r, 1), r.stops[5]);
     for (let f = 0; f <= 1; f += 0.05) assert.notEqual(rampAt(r, f).toUpperCase(), "#C5F36B");

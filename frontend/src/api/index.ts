@@ -1,4 +1,3 @@
-// The single API client. Every number the UI shows about routes and algorithms comes through here.
 import type { GraphStatisticsFile } from "../../../contracts/campuspath";
 import type {
   ApiErrorBody,
@@ -34,7 +33,7 @@ export class ApiError extends Error {
  * Deployed frontend (Vercel): VITE_API_BASE_URL = the backend's public origin, e.g. https://campuspath-api.onrender.com
  * (a trailing "/" or "/api" is normalised away).
  */
-const BASE = apiBase(import.meta.env.VITE_API_BASE_URL as string | undefined); // see api/base.ts
+const BASE = apiBase(import.meta.env.VITE_API_BASE_URL as string | undefined);
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;

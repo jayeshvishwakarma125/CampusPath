@@ -1,8 +1,3 @@
-// A* search. Heap key f(v) = g(v) + h(v), where h(v) = |v - goal| / v_max for the time model and |v - goal|
-// for the distance model. v_max is the LARGEST speed in the speed table, so every edge costs at least
-// length / v_max >= |h(u) - h(v)|: the heuristic is admissible and consistent, and the target partial cost
-// (straight piece of the end edge) is at least h(endpoint). Same multi-source/multi-target model and the
-// same termination rule as Dijkstra (stop when the smallest f cannot beat the best route found).
 #include <cmath>
 
 #include "cp/algorithms.hpp"
@@ -36,8 +31,8 @@ PathResult astar(const Graph& g, const PathProblem& p, double goal_x, double goa
     while (!heap.empty()) {
         const HeapEntry top = heap.extract_min();
         const int u = top.node;
-        log.pop(u, top.key - h[u]);   // the entry's g value
-        if (settled[u] || top.key > dist[u] + h[u]) continue;   // stale entry
+        log.pop(u, top.key - h[u]);
+        if (settled[u] || top.key > dist[u] + h[u]) continue;
         if (top.key >= best) break;
         settled[u] = 1;
         ++r.stats.nodes_expanded;
@@ -72,4 +67,4 @@ PathResult astar(const Graph& g, const PathProblem& p, double goal_x, double goa
     return r;
 }
 
-}  // namespace cp
+}

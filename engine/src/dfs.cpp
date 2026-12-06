@@ -1,5 +1,3 @@
-// Iterative depth-first search with the custom linked-list Stack (no recursion, safe on large graphs).
-// Neighbours are pushed in reverse adjacency order so they are visited in adjacency order. O(V + E).
 #include <vector>
 
 #include "cp/algorithms.hpp"
@@ -38,4 +36,4 @@ DfsResult dfs(const Graph& g, int start, const std::vector<char>& usable, EventL
     return r;
 }
 
-}  // namespace cp
+}

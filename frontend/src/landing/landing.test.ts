@@ -59,7 +59,6 @@ test("cameraPose matches three.js: top-down view looks at the target with north 
   const centre = new Vector3(120, 0, -40).project(cam);
   assert.ok(Math.abs(centre.x) < 1e-9 && Math.abs(centre.y) < 1e-9);
   assert.ok(north.y > 0 && Math.abs(north.x) < 1e-9, "north is up on screen");
-  // span: a point span/2 north of the target sits on the top edge of the frustum
   const top = new Vector3(120, 0, -40 - 500).project(cam);
   assert.ok(Math.abs(top.y - 1) < 1e-6);
 });

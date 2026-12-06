@@ -1,5 +1,3 @@
-// Breadth-first search with the custom linked-list Queue. Counts hops (unweighted): used for reachability
-// and hop-limited exploration, NOT for shortest walking distance. O(V + E).
 #include "cp/algorithms.hpp"
 #include "cp/queue.hpp"
 
@@ -36,4 +34,4 @@ BfsResult bfs(const Graph& g, int start, const std::vector<char>& usable, int ma
     return r;
 }
 
-}  // namespace cp
+}

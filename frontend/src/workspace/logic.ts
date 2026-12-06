@@ -1,5 +1,3 @@
-// Pure workspace logic (node-testable). Everything here only reshapes API responses; nothing is computed
-// that the engine did not return.
 
 export interface SegmentLike {
   edge_id: string;

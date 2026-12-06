@@ -1,6 +1,3 @@
-// Connected components by repeated iterative DFS (custom Stack). O(V + E).
-// Labels are renumbered so that 0 is the largest component; ties go to the component whose smallest
-// node id (as a string) is smaller, matching the preprocessing's sc/rc numbering.
 #include <algorithm>
 #include <string>
 
@@ -54,4 +51,4 @@ Components connected_components(const Graph& g, const std::vector<char>& usable,
     return out;
 }
 
-}  // namespace cp
+}

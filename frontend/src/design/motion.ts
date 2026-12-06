@@ -1,5 +1,3 @@
-// Motion tokens for code-driven animation (framer-motion, canvas, three). Mirrors tokens.css.
-// "Reduced" follows the resolved preference (URL > stored > OS), not only the OS media query.
 import { useEffect, useState } from "react";
 import { getMotion, onMotion } from "./motionPref";
 

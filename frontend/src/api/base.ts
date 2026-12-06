@@ -1,5 +1,3 @@
-// API base URL rules, shared by the runtime client (api/index.ts) and the build-time check (vite.config.ts).
-// Pure (node-testable).
 
 /**
  * Backend origin from VITE_API_BASE_URL: trimmed, trailing slashes removed, and a trailing "/api" removed, so

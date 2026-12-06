@@ -1,4 +1,3 @@
-// FIFO queue on a singly linked list. push/pop/front: O(1). Used by BFS.
 #pragma once
 #include <cstddef>
 #include <stdexcept>
@@ -43,4 +42,4 @@ public:
     void clear() { while (head_) { Cell* n = head_->next; delete head_; head_ = n; } tail_ = nullptr; size_ = 0; }
 };
 
-}  // namespace cp
+}

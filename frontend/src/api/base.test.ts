@@ -10,7 +10,6 @@ test("normalizeApiOrigin: trims, drops trailing slashes and a trailing /api", ()
   assert.equal(normalizeApiOrigin("   "), "");
   assert.equal(normalizeApiOrigin(undefined), "");
   assert.equal(normalizeApiOrigin(null), "");
-  // only a whole trailing "/api" segment is removed
   assert.equal(normalizeApiOrigin("https://myapi.example.com"), "https://myapi.example.com");
   assert.equal(normalizeApiOrigin("https://x.example.com/v1api"), "https://x.example.com/v1api");
 });
@@ -29,8 +28,7 @@ test("apiBaseError: required only where the frontend is hosted separately (Verce
   assert.match(apiBaseError(undefined, { required: true }) ?? "", /missing or empty/);
   assert.match(apiBaseError("", { required: true }) ?? "", /missing or empty/);
   assert.match(apiBaseError("  ", { required: true }) ?? "", /missing or empty/);
-  assert.match(apiBaseError("/api", { required: true }) ?? "", /missing or empty/); // normalises to empty
-  // local production build served by backend/server.py: empty is fine (same-origin /api)
+  assert.match(apiBaseError("/api", { required: true }) ?? "", /missing or empty/);
   assert.equal(apiBaseError(undefined, { required: false }), null);
   assert.equal(apiBaseError("", { required: false }), null);
 });

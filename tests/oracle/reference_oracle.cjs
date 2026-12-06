@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-// Reference oracle (TEST TOOL ONLY, not product code).
-// Runs the ORIGINAL routing code of the reference project, unmodified, by extracting it as
-// text from reference/iitk-3d-map-main and evaluating it in node:vm with minimal stubs.
-// Node built-ins only. Never writes into reference/.
-//
-//   node tests/oracle/reference_oracle.cjs graph [--out file]
-//   node tests/oracle/reference_oracle.cjs route --batch in.json --out out.json
-//   node tests/oracle/reference_oracle.cjs fixtures --out tests/fixtures/oracle_expected_routes.json
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -52,8 +44,6 @@ function extractSources(refRoot = REF, guardFile = GUARD) {
 function loadReference(refRoot = REF, guardFile = GUARD) {
   const src = extractSources(refRoot, guardFile);
   const data = JSON.parse(fs.readFileSync(path.join(refRoot, 'campus.json'), 'utf8'));
-  // js/world/data.js changes places, buildings and info only; it never touches data.roads
-  // (docs/analysis_notes.md section 3), so the routing graph is built from campus.json as loaded.
   const THREE = { MathUtils: { clamp: (v, a, b) => Math.max(a, Math.min(b, v)) } };
   const ctx = vm.createContext({ data, THREE });
   const code = "'use strict';\n" + src.road + '\n' + src.cleanName + '\n' + src.routing +
@@ -74,7 +64,6 @@ function graphExport(api, data) {
   }
   edges.sort((p, q) => (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : p[1] < q[1] ? -1 : p[1] > q[1] ? 1 :
     p[2] - q[2] || (p[3] < q[3] ? -1 : p[3] > q[3] ? 1 : 0)));
-  // skipped-pair counts, using the reference's own isClosed / crossesNoEntry on its stored nodes
   const skipped = { same_node: 0, closed: 0, no_entry: 0 };
   const pos = new Map();
   for (const r of data.roads) {

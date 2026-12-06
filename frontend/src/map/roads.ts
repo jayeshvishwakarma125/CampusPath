@@ -1,12 +1,3 @@
-// Road hierarchy from real `road_type` values (R0 inventory) and real `road_name` lengths. Pure (node-testable).
-//
-// The data names no trunk/secondary/tertiary edge, so "named major vehicular roads" is derived as:
-//   tier 1 = the major vehicular types, plus every vehicular edge that belongs to a connected run of same-named
-//            vehicular edges (sharing end points in /api/map) at least NAMED_MAJOR_MIN_M long. In this data that
-//            adds 6th Avenue (3.0 km), IIT Kanpur Main Road (1.75 km) and 4th Avenue (1.6 km), each one connected run.
-//   (R2 audit: R1 summed lengths per name; the connected-run rule gives the identical 389 tier-1 edges here, but it
-//   cannot promote a name whose pieces are scattered short roads.)
-//   tier 2 = all other vehicular types; tier 3 = footway, cycleway, path; steps and corridor keep their own styles.
 
 export type RoadTier = 1 | 2 | 3 | "steps" | "corridor";
 
@@ -22,7 +13,7 @@ export function roadTier(type: string, name: string | null, connectedNamedM: num
   if (MAJOR_TYPES.has(type)) return 1;
   if (PATH_TYPES.has(type)) return 3;
   if (name && connectedNamedM >= NAMED_MAJOR_MIN_M) return 1;
-  return 2; // vehicular (and any unforeseen type) → tier 2, never promoted without data
+  return 2;
 }
 
 /** Widths in map metres → screen px, clamped (R1 table). */

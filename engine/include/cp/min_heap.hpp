@@ -1,11 +1,3 @@
-// Binary min-heap stored in an array (no std::priority_queue).
-// insert: O(log n) sift-up; extract_min: O(log n) sift-down; heapify (build from array): O(n).
-//
-// Decrease-key strategy (documented): instead of locating and decreasing an existing entry, the
-// shortest-path algorithms insert a NEW entry with the smaller key ("lazy deletion"). When an entry
-// is extracted whose key is larger than the node's current best distance it is STALE and skipped.
-// Heap size is then O(E) instead of O(V), keeping O((V + E) log V) time overall.
-// Ties are broken by insertion sequence number, making the order deterministic.
 #pragma once
 #include <cstddef>
 #include <cstdint>
@@ -64,7 +56,6 @@ public:
         if (a_.empty()) throw std::out_of_range("MinHeap::peek on empty heap");
         return a_.front();
     }
-    // Bottom-up heap construction in O(n).
     void heapify(const std::vector<std::pair<double, int>>& items) {
         a_.clear();
         for (const auto& it : items) a_.push_back(HeapEntry{it.first, next_seq_++, it.second});
@@ -79,4 +70,4 @@ public:
     }
 };
 
-}  // namespace cp
+}

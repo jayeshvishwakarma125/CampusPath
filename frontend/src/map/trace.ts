@@ -1,6 +1,3 @@
-// Turns the engine's event list into typed-array timelines so any playback position can be drawn
-// without replaying. Nothing here is computed beyond what the events state: it only records *when*
-// (at which event index) each node/edge changed state.
 import type { NodeId, Point, TraceAlgorithm, TraceResponse } from "../api";
 import { nodePosition } from "./world.ts";
 
@@ -34,7 +31,6 @@ export class TraceModel {
   readonly maxColorKey: number;
   readonly unknownEdges: number;
   readonly response: TraceResponse;
-  // ---- visual states (derived from the same events; Lab rendering only) ----
   /** Rank of each node in finalisation order (0 = first), -1 if never finalised. */
   readonly settleRank: Int32Array;
   readonly doneCount: number;
@@ -79,7 +75,6 @@ export class TraceModel {
       }
       return i;
     };
-    // first pass: register nodes
     for (const e of ev) {
       switch (e[0]) {
         case "push": case "pop": case "settle": case "reach": nodeIdx(e[1]); break;
@@ -138,7 +133,6 @@ export class TraceModel {
             if (alg === "dfs") {
               const parent = pushParent[i];
               dfsParent[i] = parent;
-              // the traversal resumed from an earlier node: a backtrack to `parent`
               if (prevSettled >= 0 && parent >= 0 && parent !== prevSettled) { btN.push(parent); btK.push(k); }
               prevSettled = i;
             }
@@ -229,7 +223,6 @@ export class TraceModel {
       if (this.doneAt[i] < pos) done++;
       else if (this.pushAt[i] < pos) frontier++;
     }
-    // examAt is sorted ascending
     let lo = 0, hi = this.examAt.length;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;

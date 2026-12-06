@@ -1,7 +1,3 @@
-// Dijkstra's algorithm on the linked-list graph with the custom binary min-heap.
-// Multi-source (both endpoints of the start edge, with partial costs) and multi-target (both endpoints of
-// the end edge, with partial costs). Terminates when the smallest key in the heap cannot improve the best
-// complete route found so far. Complexity O((V + E) log V) with lazy deletion.
 #include "cp/algorithms.hpp"
 #include "cp/min_heap.hpp"
 
@@ -30,8 +26,8 @@ PathResult dijkstra(const Graph& g, const PathProblem& p, EventLog& log) {
         const HeapEntry top = heap.extract_min();
         const int u = top.node;
         log.pop(u, top.key);
-        if (settled[u] || top.key > dist[u]) continue;        // stale entry (lazy deletion)
-        if (top.key >= best) break;                           // nothing left can beat the best route
+        if (settled[u] || top.key > dist[u]) continue;
+        if (top.key >= best) break;
         settled[u] = 1;
         ++r.stats.nodes_expanded;
         log.settle(u, dist[u]);
@@ -65,4 +61,4 @@ PathResult dijkstra(const Graph& g, const PathProblem& p, EventLog& log) {
     return r;
 }
 
-}  // namespace cp
+}

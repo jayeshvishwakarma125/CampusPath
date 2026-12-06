@@ -1,5 +1,3 @@
-// Motion preference: URL (?motion=full|reduced) > stored preference > operating system. Pure helpers are
-// node-testable; the runtime part guards every storage access with try/catch.
 
 export type MotionPref = "full" | "reduced";
 export type MotionSource = "url" | "stored" | "os";
@@ -25,7 +23,6 @@ export function chooseTier({ webgl, reduced }: { webgl: boolean; reduced: boolea
   return reduced ? "calm" : "full";
 }
 
-// ---------------- runtime ----------------
 const listeners = new Set<() => void>();
 
 function readStored(): string | null {

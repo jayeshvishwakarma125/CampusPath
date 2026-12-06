@@ -237,7 +237,7 @@ json op_trace(const Dataset& ds, const json& params) {
             {"result", result}};
 }
 
-}  // namespace
+}
 
 std::string handle_line(const Dataset& ds, const std::string& line) {
     json id = nullptr;
@@ -270,4 +270,4 @@ std::string handle_line(const Dataset& ds, const std::string& line) {
     }
 }
 
-}  // namespace cp
+}

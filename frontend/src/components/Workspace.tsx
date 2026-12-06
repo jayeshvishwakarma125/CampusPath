@@ -65,7 +65,6 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
   const [aboutOpen, setAboutOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
-  // the phone "More" menu closes on Esc, outside pointer, or when the layout leaves phone width
   useEffect(() => {
     if (!moreOpen) return;
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") { setMoreOpen(false); (document.querySelector('[aria-label="More map options"]') as HTMLElement | null)?.focus(); } };
@@ -111,7 +110,6 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
     });
   }, [route.response, world]);
 
-  // ---------- keyboard: "/" focuses the omnibox, Esc backs out one level ----------
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
@@ -148,14 +146,12 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
     if (focusSearch) window.setTimeout(() => omniRef.current?.focus(), 50);
   }, [focusSearch]);
 
-  // phone: keep map fits above the bottom sheet
   const labOpenRef = useRef(labOpen);
   labOpenRef.current = labOpen;
   /** Every visible UI rectangle over the map is an occluder (measured from the DOM, not assumed). */
   const measureOccluders = useCallback(() => {
     if (!view) return;
     const labOpen = labOpenRef.current;
-      // every visible UI rectangle over the map is an occluder (measured, not assumed)
       const canvas = document.querySelector(".ws-map .map-canvas")?.getBoundingClientRect();
       const ox = canvas?.left ?? 0, oy = canvas?.top ?? 0;
       const sel = labOpen
@@ -179,9 +175,7 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
         fittedOnce.current = true;
         if (initialCamera) view.flyTo({ ...initialCamera }, false);
         else view.fitCampus(false);
-        // descent from the (always dark) landing: the map ground eases in from Midnight over 240 ms
         if (handoff === "geometric") view.fadeFromColor("#171A24", 240);
-        // then settle from the landing's frame onto the campus, framed around the panels
         if (initialCamera) window.setTimeout(() => view.fitCampus(true), 260);
       }
     };
@@ -199,7 +193,6 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
     };
   }, [view, world, mode, selectedId, ticketOpen, labOpen, categories]);
 
-  // ---------- push state into the map ----------
   const mapMode: MapMode = pickTarget ? (pickTarget === "from" ? "pick-from" : "pick-to") : blockMode ? "block" : "select";
   useEffect(() => {
     if (!view) return;
@@ -228,7 +221,6 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
     view.request();
   }, [view, labOpen, route.response, ghost, trace, from, to, focusStep, steps, locById, labEps]);
 
-  // the Lab keeps the workspace camera: saved on entry, restored (around the workspace panels) on exit
   const savedCam = useRef<MapCamera | null>(null);
   const wasLab = useRef(labOpen);
   useEffect(() => {
@@ -250,11 +242,9 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
     [view, measureOccluders],
   );
 
-  // ---------- selection ----------
   const flyToLocation = useCallback(
     (id: string) => {
       if (!view) return;
-      // after the place card has rendered, fit around the real panels
       requestAnimationFrame(() => requestAnimationFrame(() => {
         measureOccluders();
         const b = world.buildingByLocation.get(id);
@@ -282,13 +272,11 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
 
   const onOmniSelect = (r: SearchResult) => select(r.location_id);
 
-  // ---------- routing ----------
   const fitRoute = useCallback(
     (r: RouteResponse["route"]) => {
       if (!view) return;
       const g = [...r.geometry, r.from.query_point, r.to.query_point];
       const xs = g.map((q) => q[0]), zs = g.map((q) => q[1]);
-      // wait two frames so the ticket has grown with the new summary, then fit around the real panels
       requestAnimationFrame(() => requestAnimationFrame(() => {
         measureOccluders();
         view.fitBounds([Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], true, 0.12, 3);
@@ -362,7 +350,6 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
     runRoute("user", { from, to, algorithm });
   };
 
-  // endpoint / algorithm edits make the shown route stale
   const firstRender = useRef(true);
   useEffect(() => {
     if (firstRender.current) {
@@ -377,7 +364,6 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
     setFocusStep(null);
   }, [from, to, algorithm]);
 
-  // auto-recalculate after blocking changes
   const firstBlock = useRef(true);
   useEffect(() => {
     if (firstBlock.current) {
@@ -402,7 +388,6 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
   };
 
   const callbacks = {
-    // in the Lab a map click never leaves the Lab (selection belongs to the workspace)
     onSelectLocation: (id: string | null) => { if (!labOpenRef.current) select(id, false); },
     onPick: (m: "from" | "to", p: Point) => {
       (m === "from" ? setFrom : setTo)({ kind: "point", point: p });
@@ -429,7 +414,6 @@ export default function Workspace({ data, initialMode, focusSearch, initialCamer
     setFrom(asEndpoint(id));
     openTicket();
   };
-  // tour "Directions here": preset the destination and open the ticket once
   const presetDone = useRef(false);
   useEffect(() => {
     if (presetDone.current || !presetDestination) return;

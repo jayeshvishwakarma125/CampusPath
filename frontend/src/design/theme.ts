@@ -1,5 +1,3 @@
-// Light/Dark theme: stored preference (campuspath.theme) > prefers-color-scheme > dark.
-// <html data-theme> is set before first paint by the inline script in index.html; this module keeps it in sync.
 import { useEffect, useState } from "react";
 import { MAP_PALETTES, UI_PALETTES, type MapPalette, type ThemeName } from "./mapPalette.ts";
 
@@ -65,7 +63,6 @@ export function useTheme(): ThemeName {
   return t;
 }
 
-// follow the OS only while the user has not chosen a theme
 if (typeof window !== "undefined") {
   window.matchMedia?.("(prefers-color-scheme: light)").addEventListener?.("change", (e) => {
     if (stored() === "dark" || stored() === "light") return;

@@ -1,6 +1,3 @@
-// Algorithm Lab (R2): algorithms replayed over the real campus map. The base map is the shared drawBase() at full
-// opacity; every state on screen comes from the engine's own events (POST /api/algorithm/trace) and is drawn
-// along real edge geometry. Counts and verdicts come from the engine's responses.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, describeError, type RouteResponse, type TraceAlgorithm, type TraceResponse } from "../api";
 import { MapView } from "../map/MapView";
@@ -132,7 +129,6 @@ function CompareView({ world, main, runs, positions, route, pins, linked, show, 
     for (const i of show) {
       const c = refs[i].current;
       if (!c) continue;
-      // the constructor already reports a camera (initial fit): ignore it until v exists
       let v: MapView | null = null;
       v = new MapView(c, world, {
         ...noop,
@@ -144,7 +140,7 @@ function CompareView({ world, main, runs, positions, route, pins, linked, show, 
         },
       });
       v.labMode = true;
-      if (main) v.setLocations(main.locations); // same place names / labels as the main map
+      if (main) v.setLocations(main.locations);
       v.trace = runs[i].model;
       v.traceRoute = route;
       v.pins = pins;
@@ -171,8 +167,6 @@ function CompareView({ world, main, runs, positions, route, pins, linked, show, 
   }, [positions, buildingStyle]);
   const name = ["Dijkstra", "A*"];
   return (
-    // polish: a full-bleed backdrop in the map's ground colour, so no strip of the main map (pins, labels) shows
-    // between or beside the two panes
     <div className="lab-compare-wrap">
     <div className={"lab-compare" + (show.length === 1 ? " single" : "")} aria-label="Dijkstra and A* replayed on the campus map">
       {show.map((i) => (
@@ -228,7 +222,6 @@ export default function Lab({ world, view, active, from, to, endpointSource, blo
     setPos(p);
   }, []);
 
-  // ---- fresh trace whenever the Lab opens, the algorithm changes, or its inputs change: index 0, paused ----
   useEffect(() => {
     if (!active) return;
     const id = ++seq.current;
@@ -289,7 +282,6 @@ export default function Lab({ world, view, active, from, to, endpointSource, blo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, algo, inputKey, maxHops]);
 
-  // single run → shared map canvas; compare/difference → MapView.diff
   useEffect(() => {
     if (!view || !active) return;
     view.tracePos = pos;
@@ -299,7 +291,6 @@ export default function Lab({ world, view, active, from, to, endpointSource, blo
     view.request();
   }, [view, active, pos, compareOn, cmpView, cmpTab, isNarrow, buildingStyle, cmp, positions[0], positions[1]]);
 
-  // leaving the Lab: stop, clear the difference overlay
   useEffect(() => {
     if (!active) {
       setPlaying(false);
@@ -308,7 +299,6 @@ export default function Lab({ world, view, active, from, to, endpointSource, blo
     }
   }, [active, view]);
 
-  // ledger open/close: refit the network around the new free area (300 ms, instant when reduced)
   const firstLedger = useRef(true);
   useEffect(() => {
     if (firstLedger.current) { firstLedger.current = false; return; }
@@ -317,7 +307,6 @@ export default function Lab({ world, view, active, from, to, endpointSource, blo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ledgerOpen]);
 
-  // playback: advances only through the events the engine returned, one batch per animation frame
   useEffect(() => {
     if (!playing || total === 0) return;
     let raf = 0, last = performance.now(), acc = posRef.current;
@@ -343,7 +332,6 @@ export default function Lab({ world, view, active, from, to, endpointSource, blo
     setPlaying((p) => !p);
   }, [total, applyPos]);
 
-  // keyboard: Space play/pause, ←/→ step, [ ] speed, Esc closes a menu / sheet first, then exits
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
@@ -358,7 +346,7 @@ export default function Lab({ world, view, active, from, to, endpointSource, blo
       }
       if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === " ") {
-        if (t.tagName === "BUTTON") return; // the focused button handles Space itself
+        if (t.tagName === "BUTTON") return;
         e.preventDefault();
         togglePlay();
       } else if (e.key === "ArrowRight") { e.preventDefault(); step(e.shiftKey ? 10 : 1); }

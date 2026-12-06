@@ -1,5 +1,3 @@
-// Hand-written Canvas 2D map: camera, layers, hit-testing and overlays. World z grows southwards, which
-// matches screen y, so the transform is a plain scale + translate with no axis flip.
 import type { LocationSummary, Point, Route } from "../api";
 import { World } from "./world";
 import { CATEGORY_HEX, CATEGORY_SHAPE, type CategoryKey, type GlyphShape } from "../design/palette";
@@ -92,7 +90,7 @@ function alpha(hex: string, a: number) {
 
 
 const MIN_SCALE = 0.05;
-const MAX_SCALE = 12; // px per metre (R1)
+const MAX_SCALE = 12;
 
 const reducedMotion = () => prefersReducedMotion();
 
@@ -110,7 +108,6 @@ export class MapView {
   private anim: { from: Camera; to: Camera; t0: number; dur: number; ease: (t: number) => number } | null = null;
   private ro: ResizeObserver;
 
-  // state pushed from React
   locations: LocationSummary[] = [];
   private locById = new Map<string, LocationSummary>();
   visibleCategories: Set<string> | null = null;
@@ -137,7 +134,6 @@ export class MapView {
   traceRoute: Route | null = null;
   private blockedPathCache = new Map<number, Path2D>();
 
-  // interaction
   private pointers = new Map<number, { x: number; y: number }>();
   private dragStart: { x: number; y: number; cam: Camera } | null = null;
   private pinchStart: { d: number; mid: { x: number; y: number }; cam: Camera } | null = null;
@@ -274,7 +270,6 @@ export class MapView {
     this.request();
   }
 
-  // ---------- camera ----------
   private resize() {
     const r = this.canvas.getBoundingClientRect();
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -291,7 +286,6 @@ export class MapView {
     const b = this.coreBounds();
     const fit = Math.min(this.w / Math.max(1, b[2] - b[0]), this.h / Math.max(1, b[3] - b[1]));
     this.minScale = Math.max(MIN_SCALE, 0.8 * fit);
-    // the Lab may show the whole routable network (BFS / DFS / components reach far beyond the campus core)
     const wb = this.world.bounds;
     this.labMinScale = Math.max(MIN_SCALE, 0.5 * Math.min(this.w / Math.max(1, wb[2] - wb[0]), this.h / Math.max(1, wb[3] - wb[1])));
   }
@@ -377,7 +371,7 @@ export class MapView {
   }
 
   flyTo(to: Camera, animate = true, dur?: number, ease: (t: number) => number = easeInOut) {
-    this.hoverScreen = null; // tooltips belong to the old view
+    this.hoverScreen = null;
     this.inertia = null;
     to = { ...to, scale: clamp(to.scale, this.minScale, MAX_SCALE) };
     if (!animate || reducedMotion()) {
@@ -403,7 +397,6 @@ export class MapView {
   zoomBy(f: number, sx = this.w / 2, sy = this.h / 2, animate = true) {
     const base = this.anim ? this.anim.to : this.cam;
     const ns = clamp(base.scale * f, this.minScale, MAX_SCALE);
-    // keep the world point under (sx, sy) fixed, measured against the target camera
     const wx = (sx - this.w / 2) / base.scale + base.cx, wz = (sy - this.h / 2) / base.scale + base.cz;
     const target: Camera = { scale: ns, cx: wx - (sx - this.w / 2) / ns, cz: wz - (sy - this.h / 2) / ns };
     this.flyTo(target, animate, 160, easeSettle);
@@ -420,7 +413,6 @@ export class MapView {
     this.cb.onCameraChange?.(this.cam);
   }
 
-  // ---------- render loop ----------
   request() {
     if (!this.raf) this.raf = requestAnimationFrame(this.frame);
   }
@@ -439,7 +431,6 @@ export class MapView {
       this.camChanged();
     }
     if (this.inertia) {
-      // pan inertia: exponential decay (τ ≈ 325 ms) until below 4 px/s
       const dt = Math.min(0.05, (now - this.inertia.t) / 1000);
       this.inertia.t = now;
       const decay = Math.exp(-dt / 0.325);
@@ -472,7 +463,6 @@ export class MapView {
       if (t >= 1) this.fade = null;
       else again = true;
     }
-    // read-only camera for automated UI checks (scripts/ui_smoke.mjs)
     this.canvas.dataset.cam = `${this.cam.cx.toFixed(3)},${this.cam.cz.toFixed(3)},${this.cam.scale.toFixed(5)}`;
     this.canvas.dataset.mapStats = JSON.stringify(this.stats);
     if (this.trace || this.diff) this.canvas.dataset.traceStats = JSON.stringify(this.traceStats);
@@ -538,7 +528,6 @@ export class MapView {
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // selection: 2.5 px category edge + soft ring (35%); hover: slight brighten + 1.5 px ink edge (120 ms)
     const sel = this.selectedId ? this.world.buildingByLocation.get(this.selectedId) : undefined;
     const selCat = this.selectedId ? this.locById.get(this.selectedId)?.category : undefined;
     const selColor = (selCat && C.cats[selCat]) || C.route;
@@ -565,9 +554,7 @@ export class MapView {
       ctx.globalAlpha = 1;
     }
 
-    // user-blocked pathways
     if (this.blockedPathways.size) {
-      // hatching: short wide dashes across a thin solid core
       ctx.strokeStyle = C.blocked;
       ctx.lineCap = "butt";
       ctx.lineWidth = px(9);
@@ -601,7 +588,6 @@ export class MapView {
     if (this.route && this.routeProgress >= 1 && !this.labMode && !reducedMotion()) this.drawWalker(this.route);
     if (this.stepFocus) this.drawStepFocus(this.stepFocus);
 
-    // ---- screen space ----
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.drawMarkers();
     this.drawPins();
@@ -653,7 +639,6 @@ export class MapView {
     const ctx = this.ctx;
     const s = this.cam.scale;
     const g = r.geometry;
-    // access connectors (straight lines from query point to snap point), drawn dashed
     ctx.strokeStyle = alpha(C.paper, 0.7);
     ctx.lineWidth = 2 / s;
     ctx.setLineDash([4 / s, 4 / s]);
@@ -667,7 +652,7 @@ export class MapView {
     if (g.length < 2) return;
     let total = 0;
     for (let i = 1; i < g.length; i++) total += Math.hypot(g[i][0] - g[i - 1][0], g[i][1] - g[i - 1][1]);
-    const target = total * progress; // linear stroke
+    const target = total * progress;
     const path = new Path2D();
     path.moveTo(g[0][0], g[0][1]);
     let acc = 0;
@@ -713,7 +698,6 @@ export class MapView {
     ctx.stroke(p);
   }
 
-  // ---------- Algorithm Lab ----------
   /** World edges at each graph node (key: decimetre coordinates, as in node ids). */
   private edgesAtNode() {
     if (!this.nodeEdges) {
@@ -836,13 +820,11 @@ export class MapView {
       }
       c.globalAlpha = 1;
     };
-    // finalised nodes in [a, b) (doneOrder is sorted by doneAt)
     const j0 = lowerBound(t.doneOrder, a, (i) => t.doneAt[i]);
     let j1 = j0;
     while (j1 < t.doneOrder.length && t.doneAt[t.doneOrder[j1]] < b) j1++;
 
     if (t.algorithm === "components") {
-      // an edge belongs to a component once both of its end nodes carry that component's label
       const main = new Map<number, Path2D>(), other = new Map<number, Path2D>();
       const ne = this.edgesAtNode();
       for (let j = j0; j < j1; j++) {
@@ -861,7 +843,6 @@ export class MapView {
       if (theme === "light") stroke(other, () => C.midnight, 0.9, 1.9);
       stroke(other, (k) => OKABE_ITO[Math.floor(k / 3)], 1, 1.5);
     } else {
-      // examined edges (lighter) then finalised tree edges (full), coloured by the expanding node's ramp position
       const exam = new Map<number, Path2D>(), tree = new Map<number, Path2D>();
       for (let i = lowerBound(t.examAt, a); i < t.examAt.length && t.examAt[i] < b; i++) {
         const e = t.examEdge[i];
@@ -874,7 +855,6 @@ export class MapView {
       stroke(exam, (k) => R[Math.floor(k / 3)], 0.5);
       stroke(tree, (k) => R[Math.floor(k / 3)], 1);
     }
-    // settled discs only when zoomed in (≥ 0.9 px/m), radius 2–5 px
     if (s >= 0.9 && j1 > j0) {
       const r = clamp(s * 1.5, 2, 5) / s;
       const discs = new Map<string, Path2D>();
@@ -898,7 +878,6 @@ export class MapView {
   /** Per-frame Lab overlay: flash, frontier, backtrack ticks, final path, endpoint buildings, current node. */
   private drawTraceOverlay(t: TraceModel, pos: number, now: number) {
     const ctx = this.ctx, s = this.cam.scale, w = this.world, xy = w.edgeXY;
-    // examined-edge flash: paper, 120 ms, never with reduced motion
     this.flashes = this.flashes.filter((f) => now - f.t < 120);
     if (reducedMotion()) this.flashes = [];
     if (this.flashes.length) this.traceStats.flashFrames++;
@@ -917,7 +896,6 @@ export class MapView {
     ctx.globalAlpha = 1;
     const k = t.algorithm === "components" ? -1 : t.currentEvent(pos);
     const cur = k >= 0 ? t.currentAt[k] : -1;
-    // frontier: lime rings (6 px, 2 px stroke) when zoomed in; further out only the current expansion's frontier
     if (t.algorithm !== "components") {
       const ring = new Path2D(), rr = 3 / s, from = s >= 0.9 ? -1 : Math.max(0, k);
       for (let i = 0; i < t.nodeCount; i++) {
@@ -930,7 +908,6 @@ export class MapView {
       ctx.lineWidth = 2 / s;
       ctx.stroke(ring);
     }
-    // DFS backtracking ticks (all when zoomed in, the last 12 further out)
     if (t.algorithm === "dfs") {
       let n = 0;
       while (n < t.backtrackAt.length && t.backtrackAt[n] < pos) n++;
@@ -944,7 +921,6 @@ export class MapView {
       ctx.lineWidth = 2 / s;
       ctx.stroke(tick);
     }
-    // final path: the engine's route geometry (lime core, theme casing) once the path event has been applied
     if (pos > t.pathAt) {
       if (this.traceRoute) this.drawRoute(this.traceRoute, 1, C.route);
       else if (t.pathPoints.length > 1) {
@@ -957,7 +933,6 @@ export class MapView {
         ctx.lineWidth = 4.5 / s;
         ctx.stroke(p);
       }
-      // endpoint buildings: 2 px lime outline, fill untouched
       for (const pin of [this.pins.from, this.pins.to]) {
         const bi = pin ? w.buildingAt(pin[0], pin[1]) : -1;
         if (bi < 0) continue;
@@ -966,7 +941,6 @@ export class MapView {
         ctx.stroke(w.buildings[bi].path);
       }
     }
-    // current node: 9 px disc with its real road / place name
     if (cur >= 0 && pos < t.length) {
       ctx.beginPath();
       ctx.arc(t.nodeX[cur], t.nodeZ[cur], 4.5 / s, 0, Math.PI * 2);
@@ -1047,8 +1021,6 @@ export class MapView {
     this.markers = [];
     const filter = this.visibleCategories;
     const markerBoxes: { x0: number; y0: number; x1: number; y1: number }[] = [];
-    // polish: with a route on screen, places along it (≤ 56 px) keep full markers and labels; the rest stay as quieter
-    // markers (40%, still clickable) and give way in label placement, so the route corridor is not buried
     const rpts = !this.labMode && this.route && this.route.geometry.length > 1 ? this.route.geometry.map((g) => this.toScreen(g[0], g[1])) : null;
     const nearRoute = (x: number, y: number) => {
       if (!rpts) return true;
@@ -1060,7 +1032,6 @@ export class MapView {
       return false;
     };
     const quiet = new Set<string>();
-    // markers (hidden in the Algorithm Lab; place and road labels stay)
     if (!this.labMode) {
       const r = cfg.marker ? cfg.marker * 0.42 : 6;
       for (const l of this.locations) {
@@ -1093,7 +1064,6 @@ export class MapView {
     this.stats.markers = this.markers.length;
     this.stats.band = band;
 
-    // label candidates: locations (beside their marker, or centred in band A), unlinked named buildings (C/D)
     const font = SERIF_FONT(cfg.font);
     ctx.font = font;
     const cands: (LabelCandidate & { text: string; tx: number; ty: number; align: CanvasTextAlign })[] = [];
@@ -1118,16 +1088,14 @@ export class MapView {
     if (band === "C" || band === "D") {
       this.world.buildings.forEach((b, i) => {
         if (!b.name || b.locationId) return;
-        // a place with the same name nearby already carries this label (e.g. "Flight Lab": place + unlinked footprint)
         if (this.locations.some((l) => l.name === b.name && Math.hypot(l.anchor[0] - b.centroid[0], l.anchor[1] - b.centroid[1]) < 150)) return;
         const p = this.toScreen(b.centroid[0], b.centroid[1]);
         if (p.x < -200 || p.y < -50 || p.x > this.w + 200 || p.y > this.h + 50) return;
-        if (!nearRoute(p.x, p.y)) return; // with a route shown, only buildings along it are named
+        if (!nearRoute(p.x, p.y)) return;
         const w = this.measureFont(font, b.name);
         cands.push({ id: "b" + i, text: b.name, x0: p.x - w / 2, y0: p.y - h / 2, x1: p.x + w / 2, y1: p.y + h / 2, priority: labelPriority(null, b.area), tx: p.x, ty: p.y, align: "center" });
       });
     }
-    // band B: tier-1 road names along their longest straight run (≥ 120 px)
     const roadLabels: { text: string; x: number; y: number; angle: number }[] = [];
     if (band === "B") {
       for (const [name, ch] of this.world.tier1Names) {
@@ -1246,7 +1214,6 @@ export class MapView {
     ctx.fillText(text, x + 8, y + 12);
   }
 
-  // ---------- hit testing ----------
   private markerAt(x: number, y: number): string | null {
     let best: string | null = null, bd = Infinity;
     for (const m of this.markers) {
@@ -1312,7 +1279,6 @@ export class MapView {
     this.cb.onSelectLocation(id && this.locById.has(id) ? id : null);
   }
 
-  // ---------- pointer events ----------
   private local(e: PointerEvent | WheelEvent) {
     const r = this.canvas.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -1418,7 +1384,6 @@ export class MapView {
     e.preventDefault();
     const p = this.local(e);
     const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-    // cursor-centred zoom that settles over 160 ms (instant with reduced motion)
     this.zoomBy(Math.exp(-dy * 0.0016), p.x, p.y, true);
   };
 

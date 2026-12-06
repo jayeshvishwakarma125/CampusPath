@@ -1,6 +1,3 @@
-// Engine unit tests (assert-style, active in Release). Run via ctest, or:
-//   engine_tests                     synthetic tests
-//   engine_tests --real-data DIR     load data/processed and cross-check counts, components and snapping
 #include <algorithm>
 #include <cmath>
 #include <fstream>
@@ -32,7 +29,6 @@ static int g_checks = 0, g_failures = 0;
     } while (0)
 #define CHECK_NEAR(a, b, tol) CHECK(std::fabs((a) - (b)) <= (tol))
 
-// ------------------------------------------------------------------ data structures
 static void test_queue_stack() {
     Queue<int> q;
     for (int i = 0; i < 5; ++i) q.push(i);
@@ -64,7 +60,7 @@ static void test_heap() {
     for (int i = 0; i < 500; ++i) items.push_back({U(rng), i});
     h.heapify(items);
     CHECK(h.is_valid_heap() && h.size() == 500);
-    MinHeap t;   // ties keep insertion order
+    MinHeap t;
     t.insert(1.0, 7); t.insert(1.0, 8); t.insert(0.5, 9);
     CHECK(t.extract_min().node == 9 && t.extract_min().node == 7 && t.extract_min().node == 8);
 }
@@ -89,7 +85,6 @@ static void test_hash_trie_text() {
     CHECK(normalize("  ") == "");
 }
 
-// ------------------------------------------------------------------ graph algorithms
 static void build_random(Graph& g, std::mt19937& rng, int n, int m, bool geometric) {
     std::uniform_real_distribution<double> P(0, 500), L(1, 100);
     const double speeds[] = {1.3, 0.55, 1.15};
@@ -148,7 +143,7 @@ static void test_dijkstra_vs_bellman_ford_and_astar() {
                 CHECK(d.nodes.front() == s && d.nodes.back() == t);
             }
             ++compared;
-            if (trial % 2 == 1) {   // geometric graphs: A* must be exact with an admissible heuristic
+            if (trial % 2 == 1) {
                 const PathResult a = astar(g, p, g.nodes[t].x, g.nodes[t].z, 1.3, log);
                 CHECK(a.found == d.found);
                 if (a.found && std::fabs(a.cost - d.cost) <= 1e-9 * std::max(1.0, d.cost)) ++astar_equal;
@@ -172,7 +167,7 @@ static void test_dijkstra_vs_bellman_ford_and_astar() {
 }
 
 static void test_bfs_dfs_components() {
-    Graph g;   // 0-1-2-3 chain, 4-5 pair, blocked edge 3-4 links the parts
+    Graph g;
     for (int i = 0; i < 6; ++i) { Node n; n.id = "n" + std::to_string(i); g.add_node(n); }
     auto add = [&](int a, int b) { Edge e; e.id = "e" + std::to_string(a) + std::to_string(b); e.from = a; e.to = b; e.length_m = 1; e.walk_time_s = 1; return g.add_edge(e); };
     add(0, 1); add(1, 2); add(2, 3); const int bridge = add(3, 4); add(4, 5);
@@ -198,7 +193,6 @@ static void test_bfs_dfs_components() {
     CHECK(capped.events.size() == 3 && capped.truncated);
 }
 
-// ------------------------------------------------------------------ router on a synthetic dataset
 static void finalize_synthetic(Dataset& ds) {
     ds.speeds = Speeds{1.3, 0.55, 1.15, 1.3, 1.3};
     std::vector<char> m(ds.graph.edge_count());
@@ -229,7 +223,6 @@ static RouteRequest points(double fx, double fz, double tx, double tz) {
 
 static void test_router_same_edge_and_errors() {
     Dataset ds;
-    // ring: long steps edge A-B (200 m) and a fast footway detour A-D-C-B (220 m); separate pair E-F; path G-H-I
     const int A = node(ds, "n_0_0", 0, 0), B = node(ds, "n_2000_0", 200, 0), C = node(ds, "n_2000_100", 200, 10),
               D = node(ds, "n_0_100", 0, 10), E = node(ds, "n_5000_5000", 500, 500), F = node(ds, "n_6000_5000", 600, 500),
               G = node(ds, "n_0_9000", 0, 900), H = node(ds, "n_1000_9000", 100, 900), I = node(ds, "n_2000_9000", 200, 900),
@@ -243,7 +236,6 @@ static void test_router_same_edge_and_errors() {
     RouteError err;
     EventLog log;
 
-    // direct same-edge travel, both directions
     for (int dir = 0; dir < 2; ++dir) {
         RouteRequest rq = dir == 0 ? points(20, -3, 40, -3) : points(40, -3, 20, -3);
         CHECK(router.route(rq, r, err, log));
@@ -254,7 +246,6 @@ static void test_router_same_edge_and_errors() {
         CHECK_NEAR(r.segments[0].t_end, dir == 0 ? 0.2 : 0.1, 1e-12);
         CHECK_NEAR(r.access_m, 6.0, 1e-9);
     }
-    // the slow steps edge loses to the footway detour (leave via A, come back via B)
     for (int dir = 0; dir < 2; ++dir) {
         RouteRequest rq = dir == 0 ? points(5, -2, 195, -2) : points(195, -2, 5, -2);
         CHECK(router.route(rq, r, err, log));
@@ -268,20 +259,17 @@ static void test_router_same_edge_and_errors() {
         bool steps_inside = false;
         for (std::size_t i = 1; i + 1 < r.segments.size(); ++i) if (r.segments[i].edge == 0) steps_inside = true;
         CHECK(!steps_inside);
-        // distance model: the direct steps edge is shorter, so it wins there
         rq.model = CostModel::Distance;
         CHECK(router.route(rq, r, err, log));
         CHECK(r.same_edge_direct);
         CHECK_NEAR(r.network_m, 190.0, 1e-9);
     }
-    // A* returns the same costs
     {
         RouteRequest rq = points(5, -2, 195, -2);
         rq.astar = true;
         CHECK(router.route(rq, r, err, log));
         CHECK_NEAR(r.network_s, 2 * 5 / 0.55 + 220 / 1.3, 1e-9);
     }
-    // blocked same edge: points re-snap to other edges, route avoids the steps edge
     {
         RouteRequest rq = points(20, 3, 40, 3);
         rq.blocked_edge_ids = {"e_0_0"};
@@ -291,18 +279,14 @@ static void test_router_same_edge_and_errors() {
         CHECK(!uses);
         CHECK(r.from.edge != 0 && r.to.edge != 0);
     }
-    // t = 0 and t = 1 (points exactly on nodes)
     {
         CHECK(router.route(points(0, 0, 200, 10), r, err, log));
         CHECK_NEAR(r.access_m, 0.0, 1e-12);
         CHECK_NEAR(r.network_s, 10 / 1.3 + 200 / 1.3, 1e-9);
         CHECK(r.from.t == 0.0 || r.from.t == 1.0);
     }
-    // unreachable across routable components; never connected
     CHECK(!router.route(points(10, -1, 550, 501), r, err, log));
     CHECK(err.code == "UNREACHABLE");
-    // blocking the only connection between the two snapped edges -> NO_ROUTE_AFTER_BLOCKING
-    // (both snapped edges stay usable, so neither point re-snaps)
     {
         RouteRequest rq = points(10, 901, 290, 901);
         CHECK(router.route(rq, r, err, log));
@@ -313,7 +297,6 @@ static void test_router_same_edge_and_errors() {
         CHECK(!router.route(rq, r, err, log));
         CHECK(err.code == "UNKNOWN_EDGE");
     }
-    // events are truncated at max_events and only name real nodes/edges
     {
         EventLog tl;
         tl.enabled = true;
@@ -323,7 +306,6 @@ static void test_router_same_edge_and_errors() {
     }
 }
 
-// ------------------------------------------------------------------ real data
 static int real_data(const std::string& dir) {
     Dataset ds;
     ds.load(dir);
@@ -353,7 +335,6 @@ static int real_data(const std::string& dir) {
         if (a.found != b.found || a.edge != b.edge || std::fabs(a.distance - b.distance) > 1e-12) ++mismatches;
     }
     CHECK(mismatches == 0);
-    // every stored location snap agrees with the engine's own snap of its query point
     int snap_disagree = 0;
     for (const Location& L : ds.locations) {
         if (!L.has_snap) continue;

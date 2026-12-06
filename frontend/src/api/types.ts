@@ -1,5 +1,3 @@
-// API-facing types. Data-file types come from contracts/campuspath.d.ts; the shapes below are the
-// HTTP payloads documented in SESSION_1_HANDOVER.md §4–5 and docs/contracts.md (frozen API 1.0.0).
 import type {
   AlgorithmEvent,
   AlgorithmEventList,

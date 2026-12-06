@@ -1,5 +1,3 @@
-// Algorithm event log (contract: contracts/schemas/algorithm_event.schema.json).
-// Events reference only real graph node / edge indices; no virtual nodes exist.
 #pragma once
 #include <cstddef>
 #include <vector>
@@ -10,10 +8,9 @@ enum class Ev { Push, Pop, Examine, Relax, Settle, Reach, Path, Level, Comp };
 
 struct Event {
     Ev code;
-    int a = -1, b = -1, c = -1;   // push/pop/settle/reach: a=node; examine: a=edge b=from c=to;
-                                  // relax: a=edge b=to c=parent; comp: a=component b=node
-    double value = 0;             // cost (push/pop/relax/settle) or depth (level)
-    std::vector<int> path;        // path event
+    int a = -1, b = -1, c = -1;
+    double value = 0;
+    std::vector<int> path;
 };
 
 class EventLog {
@@ -39,4 +36,4 @@ public:
     void path_event(const std::vector<int>& p) { add(Event{Ev::Path, -1, -1, -1, 0, p}); }
 };
 
-}  // namespace cp
+}

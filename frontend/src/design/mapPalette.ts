@@ -1,6 +1,3 @@
-// Theme palettes: UI surfaces/text, the Canvas map, category markers, Lab ramps and the route.
-// Pure data (node-importable): scripts/check_contrast.mjs reads these exact values.
-// Values differing from the R0 brief were adjusted to pass the contrast thresholds; see ADJUSTED.
 
 export type ThemeName = "dark" | "light";
 export type CategoryName = "academic" | "hostel" | "food" | "shop" | "sports" | "civic" | "worship" | "health";

@@ -1,7 +1,3 @@
-// campuspath_engine
-//   --data DIR      processed data directory (default: data/processed)
-//   --serve         JSON Lines server on stdin/stdout (one request per line, flushed response per line)
-//   --bench N       N seeded random rc0 node pairs: Dijkstra vs A* (time model), averaged over 3 repeats
 #include <chrono>
 #include <cmath>
 #include <cstdio>

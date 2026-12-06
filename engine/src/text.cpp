@@ -30,4 +30,4 @@ std::vector<std::string> split_words(const std::string& normalized) {
     return words;
 }
 
-}  // namespace cp
+}

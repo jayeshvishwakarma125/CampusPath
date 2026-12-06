@@ -1,5 +1,3 @@
-// Pure Algorithm Lab logic (node-testable). Captions, density, verdicts and difference classes are generated
-// only from real engine events and responses; colours are computed (OKLCH), never guessed.
 import type { AlgorithmEvent, TraceAlgorithm } from "../api/types.ts";
 
 export const DENSITY_TYPES = ["push", "pop", "examine", "relax", "settle"] as const;
@@ -132,7 +130,6 @@ export function compareVerdict(d: CompareStats, a: CompareStats): string {
   return `${nodes}; ${edges}${cost}.`;
 }
 
-// ---- difference view: which edges each algorithm has examined at its current position ----
 export const DIFF_D_ONLY = 1, DIFF_A_ONLY = 2, DIFF_SHARED = 3;
 /**
  * Per world edge: 1 = examined only by Dijkstra, 2 = only by A*, 3 = by both, 0 = neither, using the first
@@ -150,7 +147,6 @@ export function diffCounts(flags: Uint8Array) {
   return { dOnly, aOnly, shared };
 }
 
-// ---- endpoints: the Lab uses the workspace's own From/To ----
 /**
  * Lab endpoints = the workspace's current From/To when both are set; otherwise the last pair that produced a valid
  * workspace route (so Dijkstra / A* still have both ends); otherwise whatever the workspace has. The objects are
@@ -162,7 +158,6 @@ export function labEndpoints<E>(ws: { from: E | null; to: E | null }, lastValid:
   return { from: ws.from, to: ws.to, source: "workspace" };
 }
 
-// ---- colour: OKLCH → sRGB ----
 const lin2srgb = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
 const srgb2lin = (v: number) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
 
@@ -236,7 +231,6 @@ export function buildTraceRamp(theme: "dark" | "light", ground: string): TraceRa
     const L = RAMP_HUES.map((_, i) => l0 + ((l1 - l0) * i) / (RAMP_HUES.length - 1));
     const st = L.map((l, i) => oklchHex(l, RAMP_CHROMA, RAMP_HUES[i]));
     if (st.every((s) => contrast(s.hex, ground) >= 3)) return { stops: st.map((s) => s.hex), L, chroma: st.map((s) => s.chroma) };
-    // move the failing end towards more contrast (dark: lighter start; light: darker start), keep the other end
     l0 += theme === "dark" ? 0.01 : -0.01;
   }
   throw new Error("no ramp meets 3:1");
@@ -263,7 +257,6 @@ export const OKABE_ITO = ["#E69F00", "#56B4E9", "#009E73", "#F0E442", "#0072B2",
 /** Non-main components cycle through Okabe–Ito by their order of appearance; the main component is neutral. */
 export const componentColor = (ordinal: number, id: string, mainId = "rc0") => (id === mainId ? "rgba(243,240,232,0.38)" : OKABE_ITO[ordinal % OKABE_ITO.length]);
 
-// ---- playback speed: multiples of 60 events / s ----
 export const BASE_RATE = 60;
 export const SPEEDS = [1, 4, 16, 64, 256];
 export const speedLabel = (m: number) => `${m}×`;

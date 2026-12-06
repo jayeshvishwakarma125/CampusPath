@@ -1,5 +1,3 @@
-// Prefix tree over lower-case normalised keys. insert: O(L); prefix query: O(P + results).
-// Each terminal node stores the payload ids (e.g. location indices) of keys ending there.
 #pragma once
 #include <string>
 #include <vector>
@@ -8,11 +6,10 @@ namespace cp {
 
 class Trie {
     struct TrieNode {
-        // children stored as a sorted singly linked sibling list (small alphabet per node)
         char ch = 0;
         TrieNode* child = nullptr;
         TrieNode* sibling = nullptr;
-        std::vector<int> ids;   // payloads of keys that end exactly here
+        std::vector<int> ids;
     };
     TrieNode* root_;
     std::size_t keys_ = 0;
@@ -28,10 +25,9 @@ public:
     ~Trie();
 
     void insert(const std::string& key, int id);
-    // All payload ids whose key starts with `prefix` (depth-first, children in ascending character order).
     std::vector<int> with_prefix(const std::string& prefix) const;
     bool contains_key(const std::string& key) const;
     std::size_t key_count() const { return keys_; }
 };
 
-}  // namespace cp
+}

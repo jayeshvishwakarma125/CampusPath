@@ -1,5 +1,3 @@
-// "The Line" cinematic landing: a lazily loaded chunk with its own WebGL scene (plain three.js), scroll
-// chapters and a 2D poster fallback. Every number shown comes from the API.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, useMotionValueEvent, useScroll } from "framer-motion";
 import { api, describeError, type LocationsResponse, type LocationSummary, type RouteResponse, type TraceResponse } from "../api";
@@ -71,7 +69,6 @@ export default function Landing(p: LandingProps) {
   const [glOk] = useState(() => webglAvailable());
   const [sceneError, setSceneError] = useState<string | null>(null);
   const motionState = useMotionState();
-  // Landing tier (R0): full 3D choreography, calm 3D (no animated camera or reveal), or the 2D poster.
   const tier = sceneError ? "poster" : chooseTier({ webgl: glOk, reduced });
   const reason = !glOk ? "no-webgl" : sceneError ? "scene-error" : motionState.source === "url" ? "override" : reduced ? "reduced-motion" : "ok";
   const mode: "3d" | "poster" = tier === "poster" ? "poster" : "3d";
@@ -107,7 +104,6 @@ export default function Landing(p: LandingProps) {
     if (v > 0.002) store.current.skip = true;
   });
 
-  // ---- data (all real API values)
   useEffect(() => {
     api.graphStats().then(setStats).catch(() => setStats(null));
   }, []);
@@ -153,20 +149,18 @@ export default function Landing(p: LandingProps) {
       out.push({ key: "ra", text: pair[0].name, sub: "start", x: r.from.query_point[0], z: r.from.query_point[1], y: 20, chapters: [3, 4] });
       out.push({ key: "rb", text: pair[1].name, sub: "destination", x: r.to.query_point[0], z: r.to.query_point[1], y: 20, chapters: [3, 4] });
     }
-    return out.slice(0, 23); // ≤ 24 projected labels including the hover label
+    return out.slice(0, 23);
   }, [stops, route.res, pair]);
   const labelEls = useRef<(HTMLDivElement | null)[]>([]);
   /** Cached label box sizes (label index | active) for the placement pass. */
   const labelSize = useRef(new Map<string, { w: number; h: number }>()).current;
 
-  // CTAs become live 0.6 s into the reveal (immediately in poster mode)
   useEffect(() => {
-    if (mode === "poster" || reduced) return setCtaLive(true); // calm: no reveal, so no wait
+    if (mode === "poster" || reduced) return setCtaLive(true);
     const t = window.setTimeout(() => setCtaLive(true), CTA_LIVE_SECONDS * 1000);
     return () => window.clearTimeout(t);
   }, [mode, reduced]);
 
-  // section anchors → view keyframe positions
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
@@ -182,7 +176,6 @@ export default function Landing(p: LandingProps) {
     return () => ro.disconnect();
   }, [mode]);
 
-  // chapter index (poster mode too)
   useMotionValueEvent(scrollYProgress, "change", (v) => {
     const a = store.current.anchors;
     let c = 0;
@@ -190,7 +183,6 @@ export default function Landing(p: LandingProps) {
     setChapter((prev) => (prev === c ? prev : c));
   });
 
-  // ---- the 3D scene and its single rAF loop
   useEffect(() => {
     if (mode !== "3d" || !p.world || !sceneFile || !p.locations || !canvasRef.current) return;
     const world = p.world;
@@ -222,7 +214,6 @@ export default function Landing(p: LandingProps) {
         const xs = r.geometry.map((q) => q[0]), zs = r.geometry.map((q) => q[1]);
         routeBox = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
       }
-      // the Lab chapter frames every node the Dijkstra trace touched
       const md = modelsRef.current?.d;
       let traceBox: [number, number, number, number] | null = null;
       if (md && md.nodeCount) {
@@ -239,7 +230,6 @@ export default function Landing(p: LandingProps) {
     let revealStart = performance.now();
     const introStart = performance.now();
     if (arrivalRef.current) {
-      // Home: rise from the top-down view the workspace handed off from
       revealStart = -1e9;
       const now0 = performance.now();
       if (!reducedRef.current) store.current.override = { from: views[views.length - 1], to: views[0], t0: now0, dur: 900, flatFrom: 0, flatTo: 1, flatDelay: 150, flatDur: 700 };
@@ -256,7 +246,6 @@ export default function Landing(p: LandingProps) {
       raf = requestAnimationFrame(tick);
       const dt = now - last;
       last = now;
-      // performance guard: >24 ms average over 1 s → DPR 1 and no pointer picking
       frames.push(dt);
       if (frames.length > 60) frames.shift();
       if (frames.length === 60 && picking && frames.reduce((a, b) => a + b, 0) / 60 > 24) {
@@ -275,18 +264,15 @@ export default function Landing(p: LandingProps) {
       const calm = reducedRef.current;
       views = s.views = cinematicTrack(base, a, (stopsRef.current?.accepted ?? []).map((x) => x.anchor), aspect, scene.routePointAt(0));
       if (calm) s.skip = true;
-      // scroll is followed through a critically damped lag (τ 280 ms): wheel steps and chapter jumps glide
       s.ps = calm ? s.p : s.ps + (s.p - s.ps) * (1 - Math.exp(-Math.min(100, dt) / 280));
       const P = s.ps;
       const k = (lo: number, hi: number) => Math.max(0, Math.min(1, (P - lo) / Math.max(1e-6, hi - lo)));
       const sstep = (e0: number, e1: number, x: number) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
       let v = s.tourView ?? (calm ? nearestView(views, s.p) : sampleViews(views, P, easeCine));
-      // Open: an establishing push-in and turn while the campus rises (full tier only; scrolling continues it)
       if (!calm && !s.tourView && P < a[1]) {
         const it = easeSettle(Math.min(1, (now - introStart) / (REVEAL_TOTAL * 1000)));
         v = { ...v, span: v.span * (1 + 0.32 * (1 - it)), azimuth: v.azimuth + 16 * (1 - it), elevation: v.elevation + 8 * (1 - it) };
       }
-      // The Line: the camera rides behind the drawing head of the real route, turned towards the direction of travel
       const L0 = a[3] - 0.15 * (a[3] - a[2]), L1 = a[3] + 0.45 * (a[4] - a[3]);
       const fl = k(L0, L1);
       const draw = sstep(0.02, 0.85, fl);
@@ -294,17 +280,15 @@ export default function Landing(p: LandingProps) {
         const d = draw * scene.routeLength;
         const head = scene.routePointAt(d)!, back = scene.routePointAt(d - 60)!, ahead = scene.routePointAt(d + 60)!;
         const want = headingAzimuth(ahead[0] - back[0], ahead[1] - back[1]);
-        // keep the campus recognisable: at most ±55° from the chapter's own azimuth, heading smoothed (τ 450 ms)
         const rel = ((want - base[3].azimuth) % 360 + 540) % 360 - 180;
         const target = base[3].azimuth + Math.max(-40, Math.min(40, rel));
         s.az = s.az === null ? target : lerpAngle(s.az, target, 1 - Math.exp(-Math.min(100, dt) / 450));
-        // phones: a wider span keeps the drawn route behind the head (and its start) in the open area above the card
         const follow: View = { elevation: 38, azimuth: s.az, span: fitSpan(470, 470, aspect) * (aspect < 0.8 ? 1.3 : 1), target: head, at: 0 };
         v = mixView(v, follow, sstep(0, 0.3, fl) * (1 - sstep(0.75, 1, fl)));
       } else s.az = null;
       let finished: (() => void) | undefined;
       let routeOpacity = 1;
-      const o0 = !!s.override; // any camera override this frame (descent, arrival, tour) is flown unshifted
+      const o0 = !!s.override;
       if (s.override) {
         const o = s.override;
         const t = Math.max(0, Math.min(1, (now - o.t0) / o.dur));
@@ -312,7 +296,6 @@ export default function Landing(p: LandingProps) {
         v = mixView(o.from, o.to, easeTravel(t));
         const fv = o.flatFrom + (o.flatTo - o.flatFrom) * easeSettle(ft);
         scene.setFlatten(fv);
-        // descent into the 2D map: the lime route flattens away with the buildings instead of vanishing at the cut
         routeOpacity = o.flatTo < o.flatFrom ? fv : 1;
         if (t >= 1 && ft >= 1) {
           v = o.to;
@@ -320,14 +303,10 @@ export default function Landing(p: LandingProps) {
           s.override = null;
         }
       }
-      // desktop: chapter cards sit on the left, so compositions are framed to the right of them (screen offset)
       if (aspect > 1.2 && !s.override && !finished && !o0) {
         const off = 0.15 * v.span * aspect, ar = (v.azimuth * Math.PI) / 180;
         v = { ...v, target: [v.target[0] - Math.cos(ar) * off, v.target[1] + Math.sin(ar) * off] };
       }
-      // phones (polish): the chapter cards cover the lower part of the screen in Discover, the Lab and Close, so the
-      // subject is lifted into the open area above them (25% of the screen height, eased in and out by chapter).
-      // Open and The Line keep their compositions; desktop is untouched.
       if (aspect < 0.8 && !s.override && !finished && !o0 && !s.tourView) {
         const bump = (lo: number, hi: number, r: number) => sstep(lo - r, lo, P) * (1 - sstep(hi, hi + r, P));
         const w = Math.max(bump(a[2] - 0.06, a[2] + 0.6 * (a[3] - a[2]) + 0.03, 0.04), bump(a[4] - 0.3 * (a[4] - a[3]), 1.01, 0.05));
@@ -337,10 +316,6 @@ export default function Landing(p: LandingProps) {
           v = { ...v, target: [v.target[0] + Math.sin(ar) * off, v.target[1] + Math.cos(ar) * off] };
         }
       }
-      // camera inertia (R4): the flown view follows the track through an exponential filter (τ 220 ms) in target,
-      // log-span and angles. On long hops (e.g. a chapter jump from Discover to The Line) the span opens with the
-      // remaining distance, so the camera pulls back and flies over instead of sliding hundreds of metres per frame.
-      // Overrides (descent handoff, arrival, tour) and the calm tier are never filtered: the handoff stays exact.
       if (!calm && !o0 && !finished && s.sv) {
         const kf = 1 - Math.exp(-Math.min(100, dt) / 220);
         const sv = s.sv;
@@ -358,11 +333,8 @@ export default function Landing(p: LandingProps) {
       s.lastView = v;
       scene.setView(v);
       if (canvasRef.current) canvasRef.current.dataset.view = `${v.elevation.toFixed(1)},${v.azimuth.toFixed(1)},${v.span.toFixed(0)},${v.target[0].toFixed(0)},${v.target[1].toFixed(0)}`;
-      // chapter 3: the lime route draws along its real geometry, in step with the camera
       scene.setRouteDraw(s.tourActive ? 1 : draw);
-      // chapter 4: both traces advance by the same event count (A* finishes earlier when it needs fewer events)
       const f4 = sstep(0, 1, k(a[4] - 0.42 * (a[4] - a[3]), a[4] + 0.5 * (a[5] - a[4])));
-      // Close: the finished exploration fades out (it belongs to the Lab chapter), leaving campus + lime route
       scene.setTraceOpacity(s.tourActive ? 1 : 1 - sstep(a[4] + 0.55 * (a[5] - a[4]), a[4] + 0.9 * (a[5] - a[4]), P));
       scene.setRouteOpacity(routeOpacity);
       const m = modelsRef.current;
@@ -374,7 +346,6 @@ export default function Landing(p: LandingProps) {
           liveRef.current.textContent = `event ${fmtInt(n)} · Dijkstra settled ${fmtInt(cd.done)} · A* settled ${fmtInt(ca.done)}`;
         }
       }
-      // hover pick (mouse ring / touch tap) on the ground plane
       let hover = -1;
       if (picking && s.pointer) {
         const g = scene.groundAt(s.pointer.x, s.pointer.y);
@@ -391,7 +362,6 @@ export default function Landing(p: LandingProps) {
           }
         }
       }
-      // Discover: the stop the camera is visiting is highlighted (building) and its label emphasised
       const acc = stopsRef.current?.accepted ?? [];
       let active = -1;
       if (!s.tourActive && acc.length && P >= a[2] - 0.04 && P < a[3] - 0.08) active = Math.min(acc.length - 1, Math.max(0, Math.round(((P - a[2]) / Math.max(1e-6, (a[3] - a[2]) * 0.6)) * (acc.length - 1))));
@@ -411,9 +381,6 @@ export default function Landing(p: LandingProps) {
           hl.style.opacity = q ? "1" : "0";
         } else hl.style.opacity = "0";
       }
-      // projected labels (≤ 24). Polish: kept fully inside the canvas (clamped horizontally, hidden when the
-      // anchor is off-screen), placed active stop first, and skipped where they would cover a chapter card or an
-      // already placed label. Sizes are cached per label and state, so this does not force a layout per label.
       const ch = s.tourActive ? 2 : currentChapter(s.p, a);
       const W = scene.size.width, H = scene.size.height;
       const cards = [...document.querySelectorAll<HTMLElement>(".ln-card")].map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0 && r.bottom > 0 && r.top < H);
@@ -477,7 +444,6 @@ export default function Landing(p: LandingProps) {
       delete document.documentElement.dataset.landingLoop;
       delete document.documentElement.dataset.landingPicking;
     };
-    // the scene is rebuilt only when its inputs change; route/traces are pushed separately below
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, p.world, sceneFile, p.locations, kelkar]);
 
@@ -491,22 +457,19 @@ export default function Landing(p: LandingProps) {
   const stopsRef = useRef(stops);
   stopsRef.current = stops;
 
-  // push route and traces into the scene when they arrive
   useEffect(() => {
     const sc = sceneRef.current;
     if (!sc) return;
     sc.setRoute(route.res?.route.geometry ?? null);
-    window.dispatchEvent(new Event("resize")); // recompute chapter views with the route box
+    window.dispatchEvent(new Event("resize"));
   }, [route.res, sceneFile, p.world]);
   useEffect(() => {
     const sc = sceneRef.current;
     if (!sc) return;
-    // Dijkstra in the Lab's ramp (settle order), A* in paper, narrower, on top: the same visual language as the Lab
     sc.setTraces(models ? [{ model: models.d, color: "ramp" }, { model: models.a, color: "#F3F0E8", widthScale: 0.55 }] : []);
-    window.dispatchEvent(new Event("resize")); // the Lab chapter frames the trace
+    window.dispatchEvent(new Event("resize"));
   }, [models, sceneFile, p.world]);
 
-  // pointer: ring cursor for mice, tap for touch; any click/scroll/key skips the reveal
   const onPointerMove = (e: React.PointerEvent) => {
     if (e.pointerType !== "mouse") return;
     store.current.pointer = { x: e.clientX, y: e.clientY, touch: false };
@@ -570,7 +533,6 @@ export default function Landing(p: LandingProps) {
     };
   };
 
-  // ---- tour: camera flights between stops (jump cuts in the 2D poster / reduced motion)
   const tourStop = (i: number, stop: LocationSummary) => {
     const s = store.current;
     const sc = sceneRef.current;
@@ -762,7 +724,6 @@ export default function Landing(p: LandingProps) {
             <h2 className="t-display">Find <em>your</em> way.</h2>
             {ctas}
             <div className="ln-credits t-ui-sm">
-              <p>Map data: the IIT Kanpur 3D Map project by <strong>Nisarg Parashar</strong>, used with permission for educational, non-commercial use: <a href="https://nisarg3176.github.io/iitk-3d-map/" target="_blank" rel="noreferrer noopener">nisarg3176.github.io/iitk-3d-map</a>.</p>
               <p>Parts of the data probably derive from OpenStreetMap: © OpenStreetMap contributors (to be confirmed with the dataset creator).</p>
               <p>Opening animation is a geometric reveal, not an algorithm run. Heights shown only where the dataset records floors; other buildings are neutral blocks; vertical scale is stylised.</p>
               <p>A student project, not an official IIT Kanpur website.</p>

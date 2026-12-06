@@ -1,8 +1,3 @@
-// drawBase: the static geographical foundation shared by the navigation map and the Algorithm Lab.
-// Draws, in order: ground, areas (other / green / water), building shadow, building fills + category tints,
-// north-west edge highlight, building edges, road casings (tier 3 → 1), road fills (tier 3 → 1), steps and
-// corridors (dashed), optional closed roads. Dynamic overlays (route, markers, labels, blocks, traces, walker)
-// are drawn by MapView on top. Relief (shadow / highlight) is decorative and implies no building height.
 import type { MapPalette } from "../design/mapPalette";
 import type { World } from "./world";
 import { casingPx, roadWidthPx } from "./roads";
@@ -37,7 +32,6 @@ export function drawBase(ctx: CanvasRenderingContext2D, cam: BaseCamera, pal: Ma
   const world2screen = (ox = 0, oy = 0) => ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (tx + ox), dpr * (tz + oy));
   world2screen();
 
-  // areas
   ctx.fillStyle = o.theme === "dark" ? "rgba(244,241,234,0.035)" : "rgba(23,26,36,0.045)";
   ctx.fill(world.otherAreaLayer, "evenodd");
   ctx.fillStyle = pal.green;
@@ -47,7 +41,6 @@ export function drawBase(ctx: CanvasRenderingContext2D, cam: BaseCamera, pal: Ma
 
   const solid = o.buildings !== "outline";
   if (solid) {
-    // building shadow: a constant 2 × 3 px screen offset (decorative)
     const sh = Math.min(1, Math.max(0.35, s / 1.2));
     world2screen(2 * sh, 3 * sh);
     ctx.fillStyle = pal.shadow;
@@ -61,7 +54,6 @@ export function drawBase(ctx: CanvasRenderingContext2D, cam: BaseCamera, pal: Ma
     }
   }
   if (solid && s >= 0.3) {
-    // north-west highlight: the edge stroked 0.8 px up-left, then the real 1 px edge on top
     world2screen(-0.8, -0.8);
     ctx.strokeStyle = pal.edgeHighlight;
     ctx.lineWidth = px(1);
@@ -69,13 +61,11 @@ export function drawBase(ctx: CanvasRenderingContext2D, cam: BaseCamera, pal: Ma
     world2screen();
   }
   ctx.strokeStyle = pal.buildingEdge;
-  // outline mode: footprints stay visible as 1.5 px edges (0.9 px when zoomed far out)
   ctx.lineWidth = px(solid ? (s < 0.3 ? 0.6 : 1) : s < 0.3 ? 0.9 : 1.5);
   ctx.globalAlpha = solid && s < 0.3 ? 0.7 : 1;
   ctx.stroke(world.buildingLayer);
   ctx.globalAlpha = 1;
 
-  // roads: casings first (wider), then fills, lowest tier first
   const L = world.tierLayers;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";

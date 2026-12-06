@@ -5,7 +5,6 @@ import { World } from "./map/world";
 import Workspace from "./components/Workspace";
 import type { EnterOptions, EnterTarget } from "./landing/Landing";
 
-// The landing (and three.js) lives in its own lazily loaded chunk; the workspace never imports it.
 const Landing = lazy(() => import("./landing/Landing"));
 
 export interface AppData {

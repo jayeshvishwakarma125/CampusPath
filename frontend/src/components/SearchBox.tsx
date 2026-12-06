@@ -23,7 +23,6 @@ function Highlight({ text, q }: { text: string; q: string }) {
   const lower = text.toLowerCase();
   let i = lower.indexOf(query);
   if (i < 0) {
-    // highlight the first word that starts with the first query word
     const w = query.split(/\s+/)[0];
     const escaped = w.replace(/[.*+?^$|()[\]{}\\]/g, (c) => "\\" + c);
     const m = new RegExp("(^|[^a-z0-9])" + escaped, "i").exec(text);
@@ -48,9 +47,6 @@ export default function SearchBox({ placeholder, label, value, onSelect, onClear
   const editing = useRef(false);
   const valueRef = useRef(value);
 
-  // R2 (A1): the field always shows the endpoint that is actually set. An external change (map pick, swap,
-  // "Start here", clear) replaces typed text even mid-edit; before, typed-but-unchosen text stayed on screen
-  // while the real endpoint was a map point, so the ticket and the Lab disagreed.
   useEffect(() => {
     if (value === valueRef.current) return;
     valueRef.current = value;
@@ -154,7 +150,6 @@ export default function SearchBox({ placeholder, label, value, onSelect, onClear
         }}
         onFocus={() => setOpen(true)}
         onBlur={(e) => {
-          // keyboard focus moving elsewhere (Tab): same as clicking outside
           if (e.relatedTarget && wrap.current && !wrap.current.contains(e.relatedTarget as Node)) {
             setOpen(false);
             revert();

@@ -19,8 +19,8 @@ json read_json(const std::string& path) {
     if (!f) throw std::runtime_error("cannot open " + path);
     return json::parse(f);
 }
-int comp_index(const std::string& id) { return std::stoi(id.substr(2)); }   // "rc12" -> 12
-}  // namespace
+int comp_index(const std::string& id) { return std::stoi(id.substr(2)); }
+}
 
 void Dataset::load(const std::string& dir) {
     const json nodes = read_json(dir + "/nodes.json");
@@ -63,7 +63,6 @@ void Dataset::load(const std::string& dir) {
         ed.is_steps = e.at("is_steps").get<bool>();
         ed.snappable = e.at("snappable").get<bool>();
         ed.default_blocked = e.at("default_blocked").get<bool>();
-        // exact geometry (the file stores 3-decimal values; the reference computes from coordinates)
         const Node& A = graph.nodes[ed.from];
         const Node& B = graph.nodes[ed.to];
         ed.length_m = std::hypot(B.x - A.x, B.z - A.z);
@@ -74,7 +73,6 @@ void Dataset::load(const std::string& dir) {
         if (file_time > 0) observed_max = std::max(observed_max, file_len / file_time);
         edge_index.put(ed.id, graph.add_edge(ed));
     }
-    // cross-check the table's maximum against the speeds actually used in edges.json
     if (std::fabs(observed_max - speeds.max_mps) > 1e-2 * speeds.max_mps)
         throw std::runtime_error("max(length_m / walk_time_s) over edges (" + std::to_string(observed_max) +
                                  ") does not match max_walk_speed_mps (" + std::to_string(speeds.max_mps) + ")");
@@ -111,7 +109,6 @@ void Dataset::load(const std::string& dir) {
             if (s.at("method").get<std::string>() == "entrance_nearest_edge") {
                 const json& snaps = l.at("entrance_snaps");
                 for (std::size_t i = 0; i < snaps.size(); ++i) {
-                    // several entrances can clamp to the same (edge, t); the distance identifies the primary one
                     if (snaps[i].at("edge_id") == s.at("edge_id") && snaps[i].at("t") == s.at("t") &&
                         snaps[i].at("distance_m") == s.at("distance_m")) {
                         L.query_x = l.at("entrances").at(i).at("point").at(0).get<double>();
@@ -156,4 +153,4 @@ void Dataset::finalize() {
     snap_index.build(graph, noentry);
 }
 
-}  // namespace cp
+}

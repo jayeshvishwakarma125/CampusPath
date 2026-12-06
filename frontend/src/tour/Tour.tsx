@@ -1,6 +1,3 @@
-// Discovery tour (optional, from landing chapter 2). Stops come from resolveStops (S4); cards show only
-// data-backed fields; route previews are requested only between stops in the same routable component and
-// every error is explained with the shared messages.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { api, describeError, type LocationSummary, type RouteResponse } from "../api";
@@ -37,7 +34,6 @@ export default function Tour({ stops, all, reduced, onStop, onPreview, onDirecti
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i]);
 
-  // route preview from the previous stop, only within one routable component
   useEffect(() => {
     onPreview(null);
     if (!prev || !samePreviewComponent(prev, stop)) {

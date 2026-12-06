@@ -35,4 +35,4 @@ std::vector<SearchHit> search_locations(const Dataset& ds, const std::string& qu
     return out;
 }
 
-}  // namespace cp
+}

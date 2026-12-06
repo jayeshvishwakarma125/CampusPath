@@ -66,7 +66,7 @@ Measure measure(const Graph& g, int e, double x, double z) {
     return Measure{std::hypot(x - px, z - pz), g.edges[e].rank, e, t, px, pz};
 }
 bool better(const Measure& a, const Measure& b) { return a.d < b.d || (a.d == b.d && a.rank < b.rank); }
-}  // namespace
+}
 
 SnapHit SnapIndex::snap(double x, double z, const std::vector<char>* usable) const {
     SnapHit hit;
@@ -97,7 +97,7 @@ SnapHit SnapIndex::snap(double x, double z, const std::vector<char>* usable) con
             best = m;
             have = true;
         }
-        if (have && best.d <= ring * cell_) break;   // every unseen candidate is at least ring*cell away
+        if (have && best.d <= ring * cell_) break;
     }
     if (have) {
         hit.found = true;
@@ -121,4 +121,4 @@ SnapHit SnapIndex::snap_brute_force(double x, double z, const std::vector<char>*
     return hit;
 }
 
-}  // namespace cp
+}

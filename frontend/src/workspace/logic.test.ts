@@ -11,7 +11,6 @@ test("groupSteps merges consecutive segments with the same road name and sums re
     ["Main Road", 2, 15.5, 12], [null, 2, 5, 3], ["Main Road", 1, 1, 1],
   ]);
   assert.deepEqual(groupSteps([], () => null), []);
-  // unknown edge ids are unnamed, never invented
   assert.equal(groupSteps([seg("zz", 1, 1)], () => undefined)[0].name, null);
 });
 

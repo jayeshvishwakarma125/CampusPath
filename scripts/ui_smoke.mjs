@@ -1,7 +1,3 @@
-// End-to-end UI smoke test using only Node built-ins (fetch, WebSocket, child_process) and a local
-// Chrome/Edge driven over the DevTools protocol. Requires the server on :8000 and a built frontend.
-//   node scripts/ui_smoke.mjs [--phase m1|all] [--shots <dir>]
-// Exits 1 on any failed check or any browser console error / uncaught exception.
 import { spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync, mkdirSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -40,7 +36,6 @@ async function api(path, body) {
   return r.json();
 }
 
-// ---------- CDP plumbing ----------
 const port = 9300 + Math.floor(Math.random() * 500);
 const profile = mkdtempSync(join(tmpdir(), "cp-ui-"));
 const proc = spawn(browser, [
@@ -140,7 +135,6 @@ async function searchSelect(inputSelector, q, expectName) {
   return names;
 }
 
-// ---------- scenarios ----------
 const omni = `document.querySelector(".ws-omni input")`;
 const ticketSel = `document.querySelector("[data-panel=ticket]")`;
 const labSel = `document.querySelector("[data-panel=lab]")`;
@@ -168,7 +162,6 @@ async function phaseM1() {
   check("place card opens from list (place mode)", (await evaluate(`document.querySelector(".ws").dataset.mode`)) === "place", await text("[data-panel=place] h2"));
   check("nearby list labelled straight-line", await evaluate(`document.querySelector("[data-panel=place]").textContent.includes("straight-line distance")`));
   await clickButton("Clear");
-  // "/" shortcut focuses the omnibox
   await evaluate(`document.activeElement?.blur()`);
   await key("/", "Slash", 191);
   check("'/' focuses the omnibox", await waitFor(`document.activeElement === ${omni}`, 2000));
@@ -183,7 +176,6 @@ async function phaseM1() {
   await sleep(200);
   check("map click on place selects it", (await text("[data-panel=place] h2")) === "PK Kelkar Library");
   await shot("desktop-place");
-  // zoom / fit / closed roads
   const s0 = await camScale();
   await clickSel(`.ws-ctl[aria-label="Zoom in"]`);
   await sleep(900);
@@ -227,7 +219,6 @@ async function phaseNavigate() {
   await sleep(1300);
   await shot("desktop-route");
 
-  // A* toggle uses the same endpoints and reports A*
   await clickButton("A*", ticketSel);
   await clickButton("Find route", ticketSel);
   await waitFor(`/A\\*/.test(${ticketSel}.querySelector(".ws-facts")?.textContent ?? "")`, 8000, "A* route");
@@ -239,7 +230,6 @@ async function phaseNavigate() {
   await clickButton("Fit route", ticketSel);
   await sleep(1300);
 
-  // Block the pathway carrying the longest segment; banner shows the real diff between the two responses
   const map = (await api("/map")).data;
   const longest = [...r.segments].sort((a, b) => b.length_m - a.length_m)[0];
   const pw = map.pathways.find((q) => q.edge_ids.includes(longest.edge_id));
@@ -270,12 +260,10 @@ async function phaseNavigate() {
   await waitFor(`/The route (changed|is unchanged)/.test(${ticketSel}.textContent) && !/pathway blocked/.test(${ticketSel}.textContent)`, 8000, "clear blocks recalculation");
   check("clear blocks recalculates", true);
 
-  // swap
   await evaluate(`${ticketSel}.querySelector(".tk-swap").click()`);
   const swapped = await evaluate(`[...${ticketSel}.querySelectorAll("input")].map(i => i.value)`);
   check("swap exchanges From and To", swapped[0] === hall.name && swapped[1] === "PK Kelkar Library", swapped.join(" ⇄ "));
 
-  // Unreachable, same location, far-from-network + pick on map
   const iso = loc.find((l) => l.snap.status === "non_main_routable_component");
   const setField = async (i, q, name) => {
     await evaluate(`(() => { const el = ${ticketSel}.querySelectorAll("input")[${i}]; el.focus(); el.select(); return true; })()`);
@@ -300,12 +288,10 @@ async function phaseNavigate() {
   await clickButton("Find route", ticketSel);
   await waitFor(`!!${ticketSel}.querySelector(".tk-big .tk-num")`, 8000, "route summary for far start → picked point");
   check("far_from_network start explained", /nearest walkable path is .* away .*start of the route is approximate/.test(await evaluate(`${ticketSel}.textContent`)), far.name);
-  // non-main component place card note
   await searchSelect(omni, iso.name, iso.name);
   await waitFor(`document.querySelector("[data-panel=place] h2")?.textContent === ${js(iso.name)}`, 5000, "non-main place card");
   check("non-main-component place explained", /separate group of paths/.test(await evaluate(`document.querySelector("[data-panel=place]").textContent`)));
 
-  // network and server errors (requests intercepted in the browser)
   await send("Fetch.enable", { patterns: [{ urlPattern: "*/api/route*" }] });
   let mode = "fail";
   const onPaused = (m) => {
@@ -344,7 +330,6 @@ async function phaseLab(reduced) {
     try {
       await waitFor(`${L}.dataset.status === "ready" && Number(${L}.querySelector(".lab-scrubber").max) > 0 && !!${L}.querySelector(".lab-tile-k")`, 15000, label + " trace");
     } catch (e) {
-      // report what the Lab shows (status, alert, chips) before failing
       throw new Error(e.message + " — Lab: " + (await evaluate(`${L}.dataset.status + " | " + (${L}.querySelector("[role=alert], .lab-note, .lab-prompt")?.textContent ?? "") + " | " + [...${L}.querySelectorAll(".lab-chip-text")].map(c => c.textContent).join(" → ")`)));
     }
     const total = await evaluate(`Number(${L}.querySelector(".lab-scrubber").max)`);
@@ -375,7 +360,6 @@ async function phaseLab(reduced) {
     await pressLab("Reset");
     check(`${label}: reset`, (await scrub()) === 0);
   }
-  // keyboard: → steps, Space plays and pauses, ] / [ change speed
   await evaluate(`document.activeElement?.blur()`);
   await key("ArrowRight", "ArrowRight", 39);
   check("keyboard → steps one event", (await scrub()) === 1);
@@ -391,10 +375,8 @@ async function phaseLab(reduced) {
   const sp1 = await evaluate(`${L}.querySelector(".lab-speed").value`);
   check("keyboard ] raises speed", Number(sp1) > Number(sp0), `${sp0} → ${sp1}`);
   await key("[", "BracketLeft", 219);
-  // density strip is drawn for the current trace (≤ 200 bins)
   check("density strip present (≤ 200 bins)", await evaluate(`(() => { const c = ${L}.querySelector(".lab-density"); return !!c && c.width > 0 && Number(c.dataset.bins) <= 200; })()`));
 
-  // compare Dijkstra vs A* (part of the algorithm control): two canvases, verdict only from the two responses
   await pick("Compare");
   await waitFor(`!!${L}.querySelector(".lab-compare") && !!${L}.querySelector(".lab-table")`, 15000, "compare view");
   check("compare shows two synchronised canvases", (await evaluate(`${L}.querySelectorAll(".lab-compare canvas").length`)) === 2);
@@ -417,7 +399,6 @@ async function phaseLab(reduced) {
   check("leaving the Lab preserves from/to", back.length === 2 && back[0] !== "" && back[1] !== "" && back.join() === fromTo.join(), back.join(" → "));
 }
 
-// ---------- landing ("The Line"): 3D scene, real numbers, chapters, frame rate, leaks, hidden-tab pause
 async function phaseLanding() {
   await send("Page.navigate", { url: BASE + "/" });
   await waitFor(`!!document.querySelector(".ln")`, 10000, "landing root");
@@ -442,7 +423,6 @@ async function phaseLanding() {
   check("credits state the geometric reveal and stylised heights", await evaluate(`/geometric reveal, not an algorithm run/.test(document.body.textContent) && /vertical scale is stylised/.test(document.body.textContent) && /not an official IIT Kanpur website/.test(document.body.textContent)`));
   await sleep(4200);
   await shot("landing-1440-hero");
-  // ring cursor: sweep the mouse until a named building lights up; its label must be a real /api/map name
   let lit = "";
   for (let gy = 300; gy <= 800 && !lit; gy += 45)
     for (let gx = 600; gx <= 1300 && !lit; gx += 45) {
@@ -452,7 +432,6 @@ async function phaseLanding() {
     }
   const picking = await evaluate(`document.documentElement.dataset.landingPicking`);
   if (picking !== "on") {
-    // retry at a smaller desktop viewport, where software WebGL can stay inside the frame budget
     await send("Emulation.setDeviceMetricsOverride", { width: 760, height: 520, deviceScaleFactor: 1, mobile: false });
     await send("Page.navigate", { url: BASE + "/" });
     await waitFor(`document.documentElement.dataset.webglLive === "1"`, 15000, "small viewport scene");
@@ -508,8 +487,6 @@ async function phaseLanding() {
   await waitFor(`!!document.querySelector(".map-canvas")`, 10000);
   check("Find a destination focuses the search field", await waitFor(`!!document.activeElement?.matches("input[type=search]")`, 4000));
   await send("Emulation.setDeviceMetricsOverride", { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
-  // R0: reduced motion selects the calm 3D tier (no reveal, no camera flight, CTAs live at once);
-  // the 2D poster is reserved for missing WebGL or a scene failure (checked in posterPhase below)
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   await send("Page.navigate", { url: BASE + "/" });
   const rmode = await waitFor(`document.querySelector(".ln")?.dataset.landingMode`, 10000);
@@ -554,7 +531,6 @@ async function posterPhase() {
   }
 }
 
-// ---------- Phase 4: tour, descent handoff, Home reverse ----------
 async function phaseTour() {
   const loc = (await api("/locations")).data.locations;
   const names = ["PK Kelkar Library", "Institute Swimming Pool", "Open Air Theatre", "Old Shopping Complex", "Mandir", "Health Centre"];
@@ -584,7 +560,6 @@ async function phaseTour() {
   check("tour Previous", await waitFor(`document.querySelector(".tour-name")?.textContent === ${js(accepted[0].name)}`, 4000));
   await key("Escape", "Escape", 27);
   check("Esc exits the tour", await waitFor(`!document.querySelector(".tour")`, 3000));
-  // Directions here → descent → workspace with the destination preset
   await clickButton("Take the short tour");
   await waitFor(`!!document.querySelector(".tour")`);
   const last = accepted[accepted.length - 1];
@@ -597,13 +572,11 @@ async function phaseTour() {
   const err = Number((/max ([\d.e+-]+) px/.exec(h) ?? [])[1]);
   check("descent → measured geometric handoff (≤ 2 px)", /^geometric/.test(h) && err <= 2 && (await evaluate(`document.querySelector(".ws").dataset.handoff`)) === "geometric", h);
   await shot("handoff-1440-workspace");
-  // Home: reverse (scene rises from the top-down view)
   await evaluate(`document.querySelector(".brand-btn").click()`);
   await waitFor(`document.documentElement.dataset.webglLive === "1" && document.querySelector(".ln")?.dataset.mode === "3d"`, 15000, "landing after Home");
   await sleep(300);
   await shot("home-1440-rising");
   check("Home returns to the 3D landing", true);
-  // phone: descent + handoff at 390x844
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await send("Page.navigate", { url: BASE + "/" });
   await waitFor(`document.documentElement.dataset.webglLive === "1"`, 15000);
@@ -623,7 +596,6 @@ async function phaseTour() {
   const hp = await evaluate(`document.documentElement.dataset.handoff`);
   check("phone: measured handoff mode recorded", /^(geometric|crossfade)/.test(hp), hp);
   await send("Emulation.setDeviceMetricsOverride", { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
-  // reduced motion: crossfade, and the tour works as jump cuts over the calm 3D scene (R0 tiers)
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   await send("Page.navigate", { url: BASE + "/" });
   await waitFor(`document.querySelector(".ln")?.dataset.landingMode === "calm"`, 10000);
@@ -685,9 +657,6 @@ async function main() {
     if (m.method === "Runtime.consoleAPICalled" && (m.params.type === "error" || m.params.type === "assert"))
       consoleErrors.push(m.params.args.map((a) => a.value ?? a.description).join(" "));
     if (m.method === "Runtime.exceptionThrown") consoleErrors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
-    // Chrome logs every HTTP 4xx as a network "error"; the frozen API answers intentional cases
-    // (UNREACHABLE, SAME_LOCATION, ...) with 422/404, so those are counted separately, not as failures.
-    // The same applies to the failures this script injects on purpose (network error, HTTP 500).
     if (m.method === "Log.entryAdded" && m.params.entry.level === "error" && m.params.entry.source === "network"
       && (injecting || (/status of (422|404)/.test(m.params.entry.text) && /\/api\/(route|algorithm\/trace)/.test(m.params.entry.url ?? "")))) expectedHttpErrors++;
     else if (m.method === "Log.entryAdded" && m.params.entry.level === "error") consoleErrors.push(`${m.params.entry.source}: ${m.params.entry.text} ${m.params.entry.url ?? ""}`);
@@ -716,7 +685,6 @@ async function main() {
     await phaseNavigate();
     await phaseLab(false);
     await phonePhase();
-    // reduced motion: Lab traces open at their final state, no autoplay
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     await enterWorkspace("Explore the campus");
     await searchSelect(omni, "kelkar", "PK Kelkar Library");
@@ -724,7 +692,6 @@ async function main() {
     await clickButton("Start from here");
     await clickSel(`.ws-ctl[aria-label="Algorithm Lab"]`);
     await phaseAlgorithmsReduced();
-    // the Lab replaces the workspace controls (R2): exit it, then open About / credits
     await clickSel(`.lab-exit`);
     await waitFor(`document.querySelector(".ws")?.dataset.mode !== "lab"`, 3000, "Lab exit button");
     await clickSel(`.ws-ctl[aria-label="About & credits"]`);

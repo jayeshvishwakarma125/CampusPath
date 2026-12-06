@@ -1,6 +1,3 @@
-// landing_scene.json model and helpers. Pure (node-testable).
-// Heights: only buildings with a floor count recorded in campus.json (S2) are floors-based; every other
-// building is a neutral block of one fixed, explicitly approximate height. The vertical scale is stylised.
 
 export interface SceneBuilding {
   i: number;

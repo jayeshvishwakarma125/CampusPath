@@ -19,7 +19,6 @@ test("palette report is computed for normal vision and three CVD simulations", (
   for (const v of ["normal", "protanopia", "deuteranopia", "tritanopia"] as const) {
     assert.ok(Number.isFinite(r.minDeltaE[v].d) && r.minDeltaE[v].d > 0, v);
   }
-  // record in output for docs/ui_redesign_notes.md
   console.log(JSON.stringify({
     contrast: Object.fromEntries(r.contrasts.map((c) => [c.k, +c.ratio.toFixed(2)])),
     minDeltaE: Object.fromEntries(Object.entries(r.minDeltaE).map(([k, v]) => [k, `${v.a}/${v.b} ${v.d.toFixed(1)}`])),

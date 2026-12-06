@@ -1,5 +1,3 @@
-// Tour stops (safeguard S4): resolved at runtime by exact unique name against /api/locations.
-// A stop is accepted only if its name is unique, snap.status === "snapped" and it lies in rc0.
 
 export const CANDIDATE_STOPS = [
   "PK Kelkar Library",

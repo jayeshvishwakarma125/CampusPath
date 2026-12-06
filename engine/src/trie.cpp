@@ -6,7 +6,6 @@ Trie::Trie() : root_(new TrieNode()) {}
 Trie::~Trie() { destroy(root_); }
 
 void Trie::destroy(TrieNode* n) {
-    // iterative over the sibling chain, recursive over depth (bounded by key length)
     while (n) {
         TrieNode* next = n->sibling;
         destroy(n->child);
@@ -60,4 +59,4 @@ bool Trie::contains_key(const std::string& key) const {
     return !n->ids.empty();
 }
 
-}  // namespace cp
+}

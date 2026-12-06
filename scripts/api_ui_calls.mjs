@@ -1,6 +1,3 @@
-// API-level checks of the exact calls the frontend makes (frontend/src/api), using Node built-ins only.
-//   node scripts/api_ui_calls.mjs        (server on http://127.0.0.1:8000, or CP_URL)
-// Checks payload shapes and the invariants the UI relies on when it formats responses.
 const BASE = process.env.CP_URL || "http://127.0.0.1:8000";
 let passed = 0, failed = 0;
 const check = (name, ok, extra = "") => {
@@ -17,7 +14,6 @@ const routeReq = (from, to, extra = {}) =>
   ({ from, to, algorithm: "dijkstra", cost_model: "time", use_default_blocked: true, blocked_edge_ids: [], ...extra });
 
 async function main() {
-  // initial load: GET /api/map and /api/locations
   const map = (await call("/map")).body.data;
   const locsRes = (await call("/locations")).body.data;
   const locs = locsRes.locations;
@@ -28,14 +24,12 @@ async function main() {
   const pwByEdge = new Map(map.pathways.flatMap((p) => p.edge_ids.map((e) => [e, p])));
   check("every map edge belongs to one pathway", map.edges.every((e) => pwByEdge.has(e[0])));
 
-  // search as typed in the UI
   const s = (await call("/search?q=kelkar&limit=8")).body;
   check("search kelkar", s.ok && s.data.results[0]?.name === "PK Kelkar Library");
   const s2 = (await call("/search?q=" + encodeURIComponent("zzzqqq") + "&limit=8")).body;
   check("search with no match returns empty list", s2.ok && s2.data.results.length === 0);
   const kel = locs.find((l) => l.name === "PK Kelkar Library");
 
-  // location → location route, both algorithms
   const hall5 = (await call("/search?q=hall%205&limit=5")).body.data.results[0];
   for (const algorithm of ["dijkstra", "astar"]) {
     const r = await call("/route", routeReq({ location_id: kel.id }, { location_id: hall5.location_id }, { algorithm }));
@@ -57,20 +51,16 @@ async function main() {
     check(`${algorithm}: stats present`, ["nodes_expanded", "edges_examined", "heap_pushes", "runtime_us"].every((k) => typeof r.body.data.stats[k] === "number"));
   }
 
-  // "pick on map": point endpoints
   const pr = await call("/route", routeReq({ point: [kel.anchor[0] + 40, kel.anchor[1] + 40] }, { location_id: hall5.location_id }));
   check("point endpoint route", pr.status === 200 && pr.body.data.route.from.location_id === null);
 
-  // reverse travel along an edge: t_start > t_end appears and geometry is still continuous
   const rev = await call("/route", routeReq({ location_id: hall5.location_id }, { location_id: kel.id }));
   check("reverse route has a segment with t_start > t_end", rev.body.data.route.segments.some((x) => x.t_start > x.t_end));
 
-  // far_from_network location
   const far = locs.find((l) => l.snap.warnings.includes("far_from_network") && l.snap.status === "snapped");
   const fr = await call("/route", routeReq({ location_id: far.id }, { location_id: kel.id }));
   check("far_from_network route: access distance equals stored snap distance", fr.status === 200 && close(fr.body.data.route.from.access_distance_m, far.snap.distance_m, 0.01), `${far.name} ${far.snap.distance_m} m`);
 
-  // error cases the UI explains
   const same = await call("/route", routeReq({ location_id: kel.id }, { location_id: kel.id }));
   check("SAME_LOCATION 422", same.status === 422 && same.body.error.code === "SAME_LOCATION");
   const iso = locs.find((l) => l.snap.status === "non_main_routable_component");
@@ -81,7 +71,6 @@ async function main() {
   const ue = await call("/route", routeReq({ location_id: kel.id }, { location_id: hall5.location_id }, { blocked_edge_ids: ["e_999999_0"] }));
   check("UNKNOWN_EDGE 422", ue.status === 422 && ue.body.error.code === "UNKNOWN_EDGE");
 
-  // blocking: pathway edge ids as the UI sends them
   const base = (await call("/route", routeReq({ location_id: kel.id }, { location_id: hall5.location_id }))).body.data.route;
   const mid = base.edge_ids[Math.floor(base.edge_ids.length / 2)];
   const pw = pwByEdge.get(mid);
@@ -89,7 +78,6 @@ async function main() {
   check("blocked pathway: route avoids all its edges", blocked.status === 200 && !blocked.body.data.route.edge_ids.some((e) => pw.edge_ids.includes(e)), pw.id);
   check("blocked pathway: request echo carries blocked ids", blocked.body.data.request_echo.blocked_edge_ids.length === pw.edge_ids.length);
 
-  // NO_ROUTE_AFTER_BLOCKING: block the pathway carrying the last edge into New RA Hostel
   const ra = locs.find((l) => l.name === "New RA Hostel");
   const raRoute = (await call("/route", routeReq({ location_id: kel.id }, { location_id: ra.id }))).body.data.route;
   let nr = null, lastPw = null;
@@ -100,7 +88,6 @@ async function main() {
   }
   check("NO_ROUTE_AFTER_BLOCKING 422", nr.status === 422 && nr.body.error.code === "NO_ROUTE_AFTER_BLOCKING", lastPw.id);
 
-  // trace calls as the Algorithms tab sends them
   const ep = { from: { location_id: kel.id }, to: { location_id: hall5.location_id } };
   for (const [alg, extra] of [["dijkstra", ep], ["astar", ep], ["bfs", { from: ep.from, max_hops: 15 }], ["dfs", { from: ep.from }], ["components", {}]]) {
     const t = await call("/algorithm/trace", { algorithm: alg, cost_model: "time", use_default_blocked: true, blocked_edge_ids: [], max_events: 50000, ...extra });
@@ -110,7 +97,6 @@ async function main() {
       && (e[0] !== "path" || e[1].every((n) => nodeRe.test(n))));
     check(`trace ${alg}: events reference real node/edge ids`, t.status === 200 && okIds, `${d?.events.length} events, truncated=${d?.events_truncated}`);
   }
-  // traces honour blocked_edge_ids exactly like routes (Algorithms tab sends Navigate's blocks)
   for (const alg of ["dijkstra", "astar", "bfs", "dfs", "components"]) {
     const body = { algorithm: alg, cost_model: "time", use_default_blocked: true, blocked_edge_ids: [...pw.edge_ids].sort(), max_events: 50000,
       ...(alg !== "components" ? { from: ep.from } : {}), ...(alg === "dijkstra" || alg === "astar" ? { to: ep.to } : {}), ...(alg === "bfs" ? { max_hops: 15 } : {}) };

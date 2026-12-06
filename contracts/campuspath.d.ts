@@ -1,7 +1,4 @@
-// CampusPath contracts v1.0.0 — TypeScript types only, generated from contracts/schemas.
-// Each interface carries @schema <file>#<pointer>; property names and optionality match the schema.
 
-// ---- common.schema.json
 /** Contract version string. */
 export type ContractVersion = "1.0.0";
 
@@ -35,7 +32,6 @@ export type Point = [number, number];
 /** Bounding box [min_x, min_z, max_x, max_z] in metres. */
 export type Bbox = [number, number, number, number];
 
-// ---- node.schema.json
 /** @schema node.schema.json#/$defs/node */
 export interface Node {
   /** Stable node ID derived from coordinates. */
@@ -62,7 +58,6 @@ export interface NodesFile {
   nodes: Node[];
 }
 
-// ---- edge.schema.json
 /** @schema edge.schema.json#/$defs/edge */
 export interface Edge {
   /** Stable edge ID. */
@@ -129,7 +124,6 @@ export interface EdgesFile {
   edges: Edge[];
 }
 
-// ---- location.schema.json
 /** @schema location.schema.json#/$defs/location */
 export interface Location {
   /** Stable location ID. */
@@ -256,7 +250,6 @@ export interface LocationsFile {
   locations: Location[];
 }
 
-// ---- default_blocked_edges.schema.json
 /** @schema default_blocked_edges.schema.json#/$defs/rule */
 export interface Rule {
   /** Rule ID. */
@@ -293,7 +286,6 @@ export interface DefaultBlockedEdgesFile {
   blocked_edges: BlockedEdge[];
 }
 
-// ---- graph_statistics.schema.json
 /** @schema graph_statistics.schema.json#/$defs/counts */
 export interface GraphCounts {
   /** Nodes. */
@@ -424,7 +416,6 @@ export interface GraphStatisticsFile {
   scale: ScaleStatus;
 }
 
-// ---- preprocessing_report.schema.json
 /** @schema preprocessing_report.schema.json#/$defs/skipped_segment */
 export interface SkippedSegment {
   /** ID the pair would have. */
@@ -515,7 +506,6 @@ export interface PreprocessingReportFile {
   known_limitations: string[];
 }
 
-// ---- route_request.schema.json
 /** @schema route_request.schema.json#/$defs/request */
 export interface RouteRequest {
   /** Start. */
@@ -555,7 +545,6 @@ export interface TraceOptions {
   max_events?: number;
 }
 
-// ---- route_response.schema.json
 /** @schema route_response.schema.json#/$defs/response */
 export interface RouteResponse {
   /** The request as received. */
@@ -648,14 +637,12 @@ export interface Stats {
   events_truncated: boolean;
 }
 
-// ---- algorithm_event.schema.json
 /** One compact event. */
 export type AlgorithmEvent = ["push", NodeId, number] | ["pop", NodeId, number] | ["examine", EdgeId, NodeId, NodeId] | ["relax", EdgeId, NodeId, number, NodeId] | ["settle", NodeId, number] | ["reach", NodeId] | ["path", NodeId[]] | ["level", number] | ["comp", ComponentId, NodeId] | ["bridge", EdgeId];
 
 /** Events in emission order. */
 export type AlgorithmEventList = AlgorithmEvent[];
 
-// ---- api_envelope.schema.json
 /** @schema api_envelope.schema.json#/$defs/success */
 export interface ApiSuccess {
   /** Always true. */

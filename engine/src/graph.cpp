@@ -39,4 +39,4 @@ int Graph::degree(int node) const {
     return d;
 }
 
-}  // namespace cp
+}

@@ -1,6 +1,3 @@
-// Opening reveal timing. This is a GEOMETRIC reveal, not an algorithm run: each road vertex and
-// building starts at a time proportional to its straight-line distance from the origin (the PK Kelkar
-// Library anchor). The engine cannot trace Dijkstra/A* without a destination (see docs/ui_redesign_notes.md, S1).
 
 export const REVEAL_SECONDS = 3.5;
 export const RISE_SECONDS = 0.7;

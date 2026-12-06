@@ -29,11 +29,6 @@ export default function About({ open, onClose }: { open: boolean; onClose(): voi
           >
             <h2 id="about-title" className="t-title">About &amp; credits</h2>
             <p>
-              CampusPath is built on the dataset of the original <strong>IIT Kanpur 3D Map</strong> project by{" "}
-              <strong>Nisarg Parashar</strong>, used with the creator's permission for educational, non-commercial use:{" "}
-              <a href="https://nisarg3176.github.io/iitk-3d-map/" target="_blank" rel="noreferrer noopener">nisarg3176.github.io/iitk-3d-map</a>.
-            </p>
-            <p>
               Parts of the data probably derive from OpenStreetMap (OSM identifiers are present in the dataset):
               © OpenStreetMap contributors. This attribution is to be confirmed with the dataset creator.
             </p>

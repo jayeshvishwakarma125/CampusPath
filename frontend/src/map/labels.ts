@@ -1,4 +1,3 @@
-// Zoom bands, label priority and deterministic greedy collision avoidance. Pure (node-testable).
 
 export type ZoomBand = "A" | "B" | "C" | "D";
 
@@ -73,7 +72,6 @@ export function scaleBarLength(scale: number): { m: number; px: number } | null 
     const px = m * scale;
     if (px >= 80 && px <= 140) return { m, px };
   }
-  // fall back to the option closest to the band
   let best = opts[0], bd = Infinity;
   for (const m of opts) {
     const px = m * scale, d = px < 80 ? 80 - px : px > 140 ? px - 140 : 0;

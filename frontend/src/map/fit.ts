@@ -1,7 +1,3 @@
-// fitBounds: frame world bounds in the part of the viewport not covered by UI. Pure (node-testable).
-// Occluders are DOM rectangles in viewport coordinates. Each one that overlaps the free area is cut away from one
-// side (left / right / top / bottom); every combination is tried and the one that allows the largest scale wins
-// (ties: larger free area, then the earlier combination). With ≤ 7 occluders this is ≤ 4^7 cheap evaluations.
 
 export interface Rect { x0: number; y0: number; x1: number; y1: number }
 export interface FitCamera { cx: number; cz: number; scale: number }
@@ -57,7 +53,6 @@ export function fitBounds(
   const w = free.x1 - free.x0 - 2 * pad, h = free.y1 - free.y0 - 2 * pad;
   let scale = Math.min(w / bw, h / bh);
   scale = Math.max(opts.minScale ?? 0, Math.min(opts.maxScale ?? Infinity, scale));
-  // camera centre is the world point at the viewport centre; place the bounds centre at the free-rect centre
   const fx = (free.x0 + free.x1) / 2, fz = (free.y0 + free.y1) / 2;
   const cx = (bounds[0] + bounds[2]) / 2 - (fx - viewport.width / 2) / scale;
   const cz = (bounds[1] + bounds[3]) / 2 - (fz - viewport.height / 2) / scale;

@@ -1,5 +1,3 @@
-// Path reconstruction: follow parent edges from the end node back to a seed (parent -1), pushing onto the
-// custom Stack, then pop to obtain start -> end order. O(path length).
 #include "cp/algorithms.hpp"
 #include "cp/stack.hpp"
 
@@ -23,4 +21,4 @@ void reconstruct_path(const Graph& g, const std::vector<int>& parent_edge, int e
     out.end_node = out.nodes.back();
 }
 
-}  // namespace cp
+}

@@ -4,7 +4,6 @@ import { readFileSync } from "node:fs";
 import { chapterViews } from "../landing/views.ts";
 import { alignmentError, chooseHandoff, HANDOFF_MAX_ERROR_PX, mapCameraFor, threeCameraFor } from "./handoff.ts";
 
-// Real reference points (read-only): every building centroid from map_geometry and every location anchor.
 const root = new URL("../../../", import.meta.url);
 const geo = JSON.parse(readFileSync(new URL("data/processed/map_geometry.json", root), "utf8"));
 const locs = JSON.parse(readFileSync(new URL("data/processed/locations.json", root), "utf8")).locations;
